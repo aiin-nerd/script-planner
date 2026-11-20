@@ -1,6 +1,6 @@
 {
   "name": "script-planner-kit",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "대본 자동기획 — Aside 가 매일 콘텐츠 대시보드의 자료를 읽고, 내 계정에서 해 볼 만한 영상 기획 5개를 완성 대본·후킹 3안과 함께 대본기획 탭에 올린다",

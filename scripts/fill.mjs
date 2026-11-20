@@ -13,22 +13,30 @@ const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 // 사용자가 답하는 칸
 export const ASKED = ['계정 아이디', '계정 이름', '대시보드 주소', '실행 시각', '시간대', '모델', '생각 수준', '주요 주제',
-  '주인 이야기 이름', '호칭·말투 규칙', '화자 목록', '시청자', '분량 기준', '반복 금지 마무리 예시', '확인된 것만 쓰는 사실'];
+  '주인 이야기 이름', '호칭·말투 규칙', '화자 목록', '시청자', '분량 기준', '반복 금지 마무리 예시', '확인된 것만 쓰는 사실',
+  '기존 영상 틀', '구체적으로 쓸 것', '분야 안전 규칙', '잘된 후킹 방식'];
 // 답에서 만들어 내는 칸
-export const DERIVED = ['영상 부르는 말', '레퍼런스 주소 형식', '내 영상 주소 형식', '플랫폼 참고', '대사 언어 규칙', '후킹 언어 규칙'];
+export const DERIVED = ['영상 부르는 말', '레퍼런스 주소 형식', '플랫폼 참고', '대사 언어 규칙', '후킹 언어 규칙',
+  '평소 대비 확인법', '내 영상 출처 예시', '내 영상 출처 규칙'];
 
 const PLATFORM = {
   instagram: {
     word: '릴스',
     ref: () => 'https://www.instagram.com/reel/<shortcode>/',
-    mine: (id) => `https://www.instagram.com/${id}/reel/<shortcode>/`,
     note: '',
+    // 주소에 계정 아이디가 들어간 꼴은 대시보드가 레퍼런스 카드로 읽지 않아 그냥 영상 링크로 열린다
+    mineSource: (id, story) => `{"where": "내 터진 영상|${story}", "card": "", "url": "https://www.instagram.com/${id}/reel/<shortcode>/", "note": "M-### · 조회수 · 한 줄"}`,
+    mineRule: () => '내 영상(M-###)을 출처로 넣을 때는 card를 비우고 위처럼 계정 아이디가 들어간 내 영상 주소를 쓴다(대시보드 카드 상세가 레퍼런스 전용이라).',
+    usual: () => '대시보드에 있는 같은 계정 레퍼런스들의 조회수 중앙값과 견준다. 같은 계정 영상이 하나뿐이면 "평소 대비 정보 없음"으로 적는다.',
   },
   tiktok: {
     word: '틱톡 영상',
     ref: () => 'https://www.tiktok.com/@<계정>/video/<영상 번호>',
-    mine: (id) => `https://www.tiktok.com/@${id}/video/<영상 번호>`,
     note: '틱톡 대시보드에서는 shortcode 칸에 영상 번호가 들어 있다.',
+    // 틱톡 주소는 대시보드가 레퍼런스 카드로 읽어 빈 상세가 뜨므로 url 을 비우고 주소는 note 에 적는다
+    mineSource: (id, story) => `{"where": "내 터진 영상|${story}", "card": "", "url": "", "note": "M-### · 조회수 · 한 줄 · https://www.tiktok.com/@${id}/video/<영상 번호>"}`,
+    mineRule: () => '내 영상(M-###)을 출처로 넣을 때는 card와 url을 비우고 주소는 note에 적는다(대시보드 카드 상세가 레퍼런스 전용이라 url을 넣으면 빈 상세가 뜬다).',
+    usual: () => '어사이드 브라우저로 `https://www.tiktok.com/@<source_handle>` 프로필을 새 탭으로 열어 `[data-e2e="video-views"]` 조회수들과 `[data-e2e="followers-count"]`를 읽고, 최근 영상 조회수 중앙값과 견준다. 다 보면 그 탭은 닫는다. 프로필 숫자는 브라우저 탭으로 열어야 나온다. 연달아 열다 403이나 빈 화면이 나오면 잠깐 기다렸다 한 번 더 해 보고, 그래도 안 되면 대시보드에 있는 같은 계정 영상들의 중앙값으로 대신하고, 그것도 없으면 "평소 대비 정보 없음"으로 적는다. 틱톡 사이트는 이 프로필 확인 말고는 열지 않는다.',
   },
 };
 
@@ -53,13 +61,16 @@ export function values(answers) {
   const lang = String(answers['대사 언어']).trim();
   const both = answers['번역 병기'] === true;
   const out = {};
-  for (const k of ASKED) out[k] = String(answers[k]).trim();
+  // 여러 줄 답(기존 영상 틀)은 줄 앞 들여쓰기를 살린다
+  for (const k of ASKED) out[k] = k === '기존 영상 틀' ? String(answers[k]).replace(/^\n+|\s+$/g, '') : String(answers[k]).trim();
   out['영상 부르는 말'] = p.word;
   out['레퍼런스 주소 형식'] = p.ref();
-  out['내 영상 주소 형식'] = p.mine(out['계정 아이디']);
   out['플랫폼 참고'] = p.note;
+  out['평소 대비 확인법'] = p.usual();
+  out['내 영상 출처 예시'] = p.mineSource(out['계정 아이디'], out['주인 이야기 이름']);
+  out['내 영상 출처 규칙'] = p.mineRule();
   out['대사 언어 규칙'] = both
-    ? `대사와 자막은 ${lang}로 쓰고, 대사·자막 줄마다 바로 아랫줄에 \`→ \`로 시작하는 한국어 번역을 붙인다. 번역은 낱말을 옮기지 말고 뜻이 통하게 쓴다.`
+    ? `대사와 자막은 실제 영상에서 말할 ${lang}로 쓰고, 대사·자막 줄마다 바로 아랫줄에 \`→ \`로 시작하는 한국어 번역을 붙인다. 문장은 내 영상 대본처럼 짧고 쉬운 구어체로, 번역은 낱말을 옮기지 말고 뜻이 통하게 쓴다.`
     : `대사와 자막은 ${lang}로 쓴다.`;
   out['후킹 언어 규칙'] = both ? `\`line\`은 \`${lang} 대사 / 한국어 번역\` 꼴로 한 줄에 쓴다.` : '';
   return out;

@@ -13,6 +13,8 @@ const base = () => ({
   '화자 목록': '`사장:`·`자막:`', '시청자': '동네 손님', '대사 언어': '한국어', '번역 병기': false,
   '분량 기준': '40~60초 분량(대사·자막 공백 제외 250~400자)', '반복 금지 마무리 예시': '예: "내일도 문 엽니다"',
   '확인된 것만 쓰는 사실': '가격·영업 시간',
+  '기존 영상 틀': '  1. 훅: 오늘 구운 빵 한 장면\n  2. 마무리: 맺음말', '구체적으로 쓸 것': '재료·양·시간을 구체적으로 적는다.',
+  '분야 안전 규칙': '따로 없음', '잘된 후킹 방식': '결과 먼저 보여 주기',
 });
 
 test('지시문의 [ ] 자리는 답하는 칸·만들어 내는 칸과 하나도 빠짐없이 맞는다', () => {
@@ -29,6 +31,10 @@ test('인스타그램 답으로 채우면 채울 자리가 남지 않고 주소�
   assert.ok(out.includes('https://dash.example.com/#scripts'));
   assert.ok(out.includes('대사와 자막은 한국어로 쓴다.'));
   assert.ok(!out.includes('한국어 번역'));
+  assert.ok(out.includes('"url": "https://www.instagram.com/sample.shop/reel/<shortcode>/"'));
+  assert.ok(out.includes('같은 계정 레퍼런스들의 조회수 중앙값'));
+  assert.ok(!out.includes('tiktok.com'));
+  assert.ok(out.includes('  1. 훅: 오늘 구운 빵 한 장면\n  2. 마무리: 맺음말'));
 });
 
 test('틱톡·외국어 답이면 틱톡 주소와 번역 병기 규칙이 들어간다', () => {
@@ -38,6 +44,15 @@ test('틱톡·외국어 답이면 틱톡 주소와 번역 병기 규칙이 들�
   assert.ok(out.includes('`→ `로 시작하는 한국어 번역'));
   assert.ok(out.includes('`영어 대사 / 한국어 번역` 꼴'));
   assert.ok(out.includes('shortcode 칸에 영상 번호'));
+  assert.ok(out.includes('"url": "", "note": "M-### · 조회수 · 한 줄 · https://www.tiktok.com/@sample.shop/video/<영상 번호>"'));
+  assert.ok(out.includes('card와 url을 비우고 주소는 note에'));
+  assert.ok(out.includes('[data-e2e="video-views"]'));
+});
+
+test('같은 날 다시 돌 때 번호를 이어 쓰고, 레퍼런스 수집은 하지 않는다는 규칙이 들어 있다', () => {
+  const out = fill(template, base());
+  assert.ok(out.includes('가장 큰 번호 다음부터 이어 쓴다'));
+  assert.ok(out.includes('`/api/ref-search`, `/api/ref-add`는 부르지 않는다'));
 });
 
 test('대본 형식에 쓰는 대괄호(구간 이름·올릴 목록)는 그대로 남는다', () => {

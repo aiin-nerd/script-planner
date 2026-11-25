@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 지시문 채우기 — config/account.json 의 답으로 prompts/매일할일.md 의 [ ] 자리를 채워
 // routine/매일할일_채움.md 를 만든다. Node 표준 기능만 쓴다.
+// 답에 "카드 대본 단계 이름"이 있으면 prompts/카드대본.md 도 채워 routine/카드대본_채움.md 를 만든다(카드 대본 루틴은 골라 쓰는 것).
 //
 //   node scripts/fill.mjs            채워서 routine/ 에 쓴다
 //   node scripts/fill.mjs --check    쓰지 않고 답이 다 찼는지만 본다
@@ -18,6 +19,13 @@ export const ASKED = ['계정 아이디', '계정 이름', '대시보드 주소'
 // 답에서 만들어 내는 칸
 export const DERIVED = ['영상 부르는 말', '레퍼런스 주소 형식', '플랫폼 참고', '대사 언어 규칙', '후킹 언어 규칙',
   '평소 대비 확인법', '내 영상 출처 예시', '내 영상 출처 규칙'];
+
+// 카드 대본 루틴(골라 쓰는 것)의 칸 — 단계 이름을 적었을 때만 본다
+export const CARD_ASKED = ['카드 대본 단계 이름', '카드 확인 주기'];
+export const CARD_DERIVED = ['카드 후킹 언어 규칙', '키트 폴더', '파이썬 명령'];
+// 카드 대본 지시문이 매일 지시문과 같이 쓰는 칸
+const CARD_SHARED = ['계정 아이디', '계정 이름', '대시보드 주소', '모델', '생각 수준', '주요 주제', '주인 이야기 이름', '호칭·말투 규칙',
+  '화자 목록', '분량 기준', '확인된 것만 쓰는 사실', '기존 영상 틀', '구체적으로 쓸 것', '분야 안전 규칙', '잘된 후킹 방식', '대사 언어 규칙'];
 
 const PLATFORM = {
   instagram: {
@@ -87,6 +95,33 @@ export function fill(template, answers) {
   return text.replace(/[ \t]+$/gm, '');
 }
 
+// 카드 대본 루틴을 쓰는가 — 단계 이름을 적었을 때만
+export const wantsCard = (answers) => !blank(answers['카드 대본 단계 이름']);
+
+export function checkCard(answers) {
+  const problems = check(answers);
+  for (const k of CARD_ASKED) if (blank(answers[k])) problems.push(`${k}: 비어 있거나 설명글이 그대로다`);
+  const name = String(answers['카드 대본 단계 이름'] || '').trim();
+  if (!blank(name) && name.length > 12) problems.push('카드 대본 단계 이름: 보드의 단계 이름 그대로 적는다(12자까지)');
+  return problems;
+}
+
+// env.kitDir · env.python 은 이 PC 의 값이다(채우는 순간에 정한다)
+export function fillCard(template, answers, env = {}) {
+  const problems = checkCard(answers);
+  if (problems.length) throw new Error('답이 덜 찼다\n- ' + problems.join('\n- '));
+  const v = values(answers);
+  for (const k of CARD_ASKED) v[k] = String(answers[k]).trim();
+  v['카드 후킹 언어 규칙'] = answers['번역 병기'] === true ? `후킹은 \`${String(answers['대사 언어']).trim()} 대사 / 한국어 번역\` 꼴로 한 줄에 쓴다.` : '';
+  v['키트 폴더'] = String(env.kitDir || KIT).replace(/\\/g, '/');
+  v['파이썬 명령'] = blank(answers['파이썬 명령']) ? (env.python || (process.platform === 'win32' ? 'python' : 'python3')) : String(answers['파이썬 명령']).trim();
+  let text = template;
+  for (const [k, val] of Object.entries(v)) text = text.split(`[${k}]`).join(val);
+  const left = [...CARD_SHARED, ...CARD_ASKED, ...CARD_DERIVED].filter((k) => text.includes(`[${k}]`));
+  if (left.length) throw new Error('채우지 못한 자리가 남았다: ' + left.join(', '));
+  return text.replace(/[ \t]+$/gm, '');
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const file = path.join(KIT, 'config', 'account.json');
   if (!fs.existsSync(file)) { console.error('config/account.json 이 없다. config/account.example.json 을 복사해 채운다'); process.exit(1); }
@@ -94,11 +129,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try { answers = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { console.error('config/account.json 을 읽지 못했다: ' + e.message); process.exit(1); }
   try {
     const text = fill(fs.readFileSync(path.join(KIT, 'prompts', '매일할일.md'), 'utf8'), answers);
-    if (process.argv.includes('--check')) { console.log('답이 다 찼다'); process.exit(0); }
+    const card = wantsCard(answers) ? fillCard(fs.readFileSync(path.join(KIT, 'prompts', '카드대본.md'), 'utf8'), answers) : null;
+    if (process.argv.includes('--check')) { console.log('답이 다 찼다' + (card ? ' (카드 대본 루틴 포함)' : '')); process.exit(0); }
     const dir = path.join(KIT, 'routine'); fs.mkdirSync(dir, { recursive: true });
     const version = fs.readFileSync(path.join(KIT, 'VERSION'), 'utf8').trim();
     fs.writeFileSync(path.join(dir, '매일할일_채움.md'), text);
     fs.writeFileSync(path.join(dir, '바탕_판.txt'), version + '\n');
     console.log(`채움: routine/매일할일_채움.md (바탕 판 ${version})`);
+    if (card) { fs.writeFileSync(path.join(dir, '카드대본_채움.md'), card); console.log('채움: routine/카드대본_채움.md'); }
   } catch (e) { console.error(e.message); process.exit(1); }
 }

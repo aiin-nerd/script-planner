@@ -1,6 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import { fill, check, ASKED, DERIVED } from '../scripts/fill.mjs';
+import { fill, check, ASKED, DERIVED, fillCard, checkCard, wantsCard, CARD_ASKED, CARD_DERIVED } from '../scripts/fill.mjs';
+import { spawnSync } from 'node:child_process';
 
 const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const template = fs.readFileSync(path.join(KIT, 'prompts', '매일할일.md'), 'utf8');
@@ -67,4 +68,55 @@ test('설명글이 그대로거나 빈 답은 무엇이 비었는지 알려 주�
   assert.equal(problems.length, 3);
   assert.ok(check({ ...base(), '번역 병기': true }).some((p) => p.startsWith('번역 병기')));
   assert.ok(check({ ...base(), '플랫폼': 'youtube' }).some((p) => p.startsWith('플랫폼')));
+});
+
+// ── 카드 대본 루틴 (골라 쓰는 것) ──
+const cardTemplate = fs.readFileSync(path.join(KIT, 'prompts', '카드대본.md'), 'utf8');
+const cardBase = () => ({ ...base(), '카드 대본 단계 이름': '대본 써 주세요', '카드 확인 주기': '6시간마다(0시·6시·12시·18시)' });
+
+test('단계 이름을 비워 두면 카드 대본 루틴은 쓰지 않는 것으로 본다', () => {
+  assert.equal(wantsCard(base()), false);
+  assert.equal(wantsCard({ ...base(), '카드 대본 단계 이름': '' }), false);
+  assert.equal(wantsCard(cardBase()), true);
+  assert.equal(wantsCard(example), false, '예시 설정은 기본이 안 쓰는 것');
+  assert.deepEqual(check(base()), [], '매일 지시문은 카드 칸 없이도 채워진다');
+});
+
+test('카드 대본 지시문을 채우면 채울 자리가 남지 않고 이 PC 의 폴더·명령이 들어간다', () => {
+  for (const k of [...CARD_ASKED, ...CARD_DERIVED]) assert.ok(cardTemplate.includes(`[${k}]`), `지시문에 [${k}] 자리가 없다`);
+  for (const k of CARD_ASKED) assert.ok(k in example, `예시 설정에 "${k}" 칸이 없다`);
+  const out = fillCard(cardTemplate, cardBase(), { kitDir: 'C:\\Users\\me\\script-planner', python: 'python' });
+  assert.equal(/\[[^\]\n]{1,20}\]/.test(out.replace(/\[초안 완료\]|\[이름\]|\[원문 \+ 새 구역\]|\[카드ID[^\]]*\]|\[\{[^\n]*?\}\]|\["[^\n]*?"\]|\[설정[^\]]*\]|\[카드 대본\]/g, '')), false, '채우지 못한 [ ] 가 남았다');
+  assert.ok(out.includes(`'대본 써 주세요' 칸`));
+  assert.ok(out.includes('python "C:/Users/me/script-planner/scripts/card_script.py"'));
+  assert.ok(out.includes('주기는 6시간마다(0시·6시·12시·18시)'));
+  assert.ok(out.includes('@sample.shop(샘플 가게)'));
+  assert.ok(!out.includes('→'.repeat(2)));
+});
+
+test('외국어 계정이면 카드 대본의 후킹도 번역을 같이 쓰게 한다', () => {
+  const out = fillCard(cardTemplate, { ...cardBase(), '플랫폼': 'tiktok', '대사 언어': '영어', '번역 병기': true }, { kitDir: '/home/me/kit', python: 'python3' });
+  assert.ok(out.includes('후킹은 `영어 대사 / 한국어 번역` 꼴로 한 줄에 쓴다.'));
+  assert.ok(out.includes('바로 아랫줄에 `→ `로 시작하는 한국어 번역'));
+});
+
+test('카드 대본 답이 덜 찼으면 무엇이 비었는지 알려 준다', () => {
+  assert.ok(checkCard({ ...cardBase(), '카드 확인 주기': '' }).some((m) => m.startsWith('카드 확인 주기')));
+  assert.ok(checkCard({ ...cardBase(), '카드 대본 단계 이름': '가'.repeat(13) }).some((m) => m.includes('12자')));
+  assert.throws(() => fillCard(cardTemplate, { ...cardBase(), '카드 확인 주기': '' }), /답이 덜 찼다/);
+});
+
+test('카드 대본 지시문에는 운영자 쪽 전용 연결이 섞여 있지 않다', () => {
+  for (const word of ['보고 연결', 'report-company', 'AppData', 'G:/', 'c_trf4nv']) assert.ok(!cardTemplate.includes(word), word);
+  assert.ok(cardTemplate.includes('도우미 말고 다른 방법으로 카드에 쓰지 않는다'));
+  assert.ok(cardTemplate.includes('한 글자도 바꾸지 않고'));
+});
+
+test('도우미의 자체 시험이 통과한다 (파이썬이 있는 PC 에서만)', (t) => {
+  const py = ['python3', 'python'].find((c) => spawnSync(c, ['--version']).status === 0);
+  if (!py) return t.skip('파이썬이 없다');
+  const r = spawnSync(py, [path.join(KIT, 'scripts', 'card_script.py'), 'selftest'], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
+  const j = JSON.parse(r.stdout);
+  assert.equal(j.ok, true, JSON.stringify(j.tests.filter((x) => !x.pass)));
+  assert.ok(j.tests.length >= 15);
 });

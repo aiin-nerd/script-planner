@@ -55,7 +55,8 @@ export function check(answers) {
   if (!PLATFORM[answers['플랫폼']]) problems.push('플랫폼: instagram 또는 tiktok 중 하나로 적는다');
   for (const k of ASKED) if (blank(answers[k])) problems.push(`${k}: 비어 있거나 설명글이 그대로다`);
   const url = String(answers['대시보드 주소'] || '');
-  if (!blank(url) && !/^https:\/\/[^\s/]+$/.test(url)) problems.push('대시보드 주소: https:// 로 시작하고 끝에 / 나 경로가 없어야 한다');
+  // 대시보드가 하위 주소(예: https://예시.com/content)에 있을 수 있다 — 경로까지는 받고, 끝의 / 와 ?·# 만 막는다 (1.3.1)
+  if (!blank(url) && !/^https:\/\/[^\s/?#]+(?:\/[^\s/?#]+)*$/.test(url)) problems.push('대시보드 주소: https:// 로 시작하고 끝에 / 가 없어야 한다(하위 주소면 그 경로까지, ?·# 없이)');
   const id = String(answers['계정 아이디'] || '');
   if (!blank(id) && /^@|\s/.test(id)) problems.push('계정 아이디: @ 와 빈칸 없이 적는다');
   if (typeof answers['번역 병기'] !== 'boolean') problems.push('번역 병기: true 또는 false');

@@ -67,6 +67,10 @@ test('설명글이 그대로거나 빈 답은 무엇이 비었는지 알려 주�
   const problems = check({ ...base(), '주요 주제': '', '대시보드 주소': 'https://dash.example.com/', '계정 아이디': '@sample' });
   assert.equal(problems.length, 3);
   assert.ok(check({ ...base(), '번역 병기': true }).some((p) => p.startsWith('번역 병기')));
+  // 하위 주소에 붙은 대시보드(1.3.1): 경로는 받고, 끝의 / 와 ?·# 는 막는다
+  assert.equal(check({ ...base(), '대시보드 주소': 'https://portal.example.com/content' }).length, 0);
+  for (const bad of ['https://portal.example.com/content/', 'https://portal.example.com/content#scripts', 'https://dash.example.com?x=1', 'http://dash.example.com'])
+    assert.ok(check({ ...base(), '대시보드 주소': bad }).some((p) => p.startsWith('대시보드 주소')), bad);
   assert.ok(check({ ...base(), '플랫폼': 'youtube' }).some((p) => p.startsWith('플랫폼')));
 });
 

@@ -15,7 +15,7 @@ function fakeDashboard() {
       { id: 'm-1', status: 'adopted', stage: 'c_write1', title: '제목 없음', memo: '', bodyMd: '', hooks: [], sources: [], materials: [], my: { title: '블로그 자동화', topic: '', doc: USER_DOC } },
       { id: 'm-2', status: 'adopted', stage: 'plan', title: '다른 칸 카드', bodyMd: '', hooks: [], sources: [], materials: [], my: { title: '', topic: '', doc: '<p>건드리면 안 됨</p>' } },
     ],
-    posts: 0, loggedIn: false, sawKey: null,
+    posts: 0, loggedIn: false, sawKey: null, brief: '동네 빵집',
   };
   const server = http.createServer((req, res) => {
     let body = '';
@@ -25,7 +25,7 @@ function fakeDashboard() {
       const p = body ? JSON.parse(body) : {};
       if (req.url === '/api/login') { db.sawKey = p.key; db.loggedIn = p.key === 'test-key'; return db.loggedIn ? send(200, { ok: true }, { 'Set-Cookie': 'sid=1; Path=/' }) : send(401, { error: 'no' }); }
       if (!/sid=1/.test(req.headers.cookie || '')) return send(401, { error: '로그인 필요' });
-      if (req.method === 'GET' && req.url === '/api/state') return send(200, { scriptPlans: db.plans, config: { accounts: [{ ownerStory: '## 한 줄 소개\n빵 굽는 사람', brief: '동네 빵집', pillars: [] }] }, analytics: { my: { posts: [{ shortcode: 'AAA', views: 10, timestamp: '2026-01-01', transcript: '안녕하세요 단골님' }] } }, cardNumbers: { AAA: 'M-001' } });
+      if (req.method === 'GET' && req.url === '/api/state') return send(200, { scriptPlans: db.plans, config: { accounts: [{ ownerStory: '## 한 줄 소개\n빵 굽는 사람', brief: db.brief, pillars: [] }] }, analytics: { my: { posts: [{ shortcode: 'AAA', views: 10, timestamp: '2026-01-01', transcript: '안녕하세요 단골님' }] } }, cardNumbers: { AAA: 'M-001' } });
       if (req.method === 'POST' && req.url === '/api/state') {
         if (p.type === 'scriptPlanStages' && !p.action) return send(200, { ok: true, stages: db.stages });
         if (p.type === 'scriptPlan') {
@@ -329,3 +329,19 @@ test('지시문의 보고 규칙: 내부 번호를 적지 않고 실패한 까�
     assert.ok(!report.includes('[카드ID'), name);
   }
 });
+
+// ── 채널 정체성은 기호 없는 보통 글로 읽는다 (1.3.2) ──
+const RAW = '## 1. 어떤 채널인가\n**빵을 쉽게** 알려 주는 채널이에요.\n\n\n---\n### **강점**\n* 시연 중심\n- 무료 자료 `레시피`\n> 인용한 말\n##붙은 제목 ##';
+const CLEAN = '1. 어떤 채널인가\n빵을 쉽게 알려 주는 채널이에요.\n\n강점\n- 시연 중심\n- 무료 자료 레시피\n인용한 말\n붙은 제목';
+const NOT_MARKDOWN = '#빵 #동네빵집 해시태그\n3 * 4 * 5 = 60\n@__my_id__ 계정\nsnake_case_name\n1. 첫째\n가로*세로*높이\n저장**2 + 공유**2\n2**3 + 4**2\nhttps://example.com/__a__/b';
+
+test('참고 파일의 채널 정체성은 마크다운 기호를 걷어 내고, 주인 이야기의 제목과 대시보드 원문은 그대로 둔다', { skip }, () => bench(async ({ db, run }) => {
+  const read = async (brief) => { db.brief = brief; const r = await run('context'); assert.equal(r.code, 0, r.out); return JSON.parse(fs.readFileSync(r.json.contextJson, 'utf8')); };
+  const ctx = await read(RAW);
+  assert.equal(ctx.brief, CLEAN);
+  assert.equal(ctx.ownerStory, '## 한 줄 소개\n빵 굽는 사람', '주인 이야기는 제목(##)으로 절을 찾는다');
+  assert.equal((await read(NOT_MARKDOWN)).brief, NOT_MARKDOWN);
+  assert.equal((await read(CLEAN)).brief, CLEAN);
+  assert.equal((await read(null)).brief, '');
+  assert.equal(db.posts, 0);
+}));

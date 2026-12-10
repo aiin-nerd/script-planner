@@ -50,6 +50,17 @@ const PLATFORM = {
 
 const blank = (v) => typeof v !== 'string' || !v.trim() || /^\[.*\]$/s.test(v.trim());
 
+// 채널 정체성 글을 보고 쓰는 답에는 마크다운 기호(##, **)가 따라올 수 있다. 지시문에 넣을 때만 걷어 낸다(account.json 은 그대로).
+// ` ` 안은 대본 형식을 가리키는 글이라 두고, 해시태그·셈(2**3)도 둔다.
+const FROM_BRIEF = ['주요 주제', '호칭·말투 규칙', '화자 목록', '시청자', '반복 금지 마무리 예시', '확인된 것만 쓰는 사실',
+  '기존 영상 틀', '구체적으로 쓸 것', '분야 안전 규칙', '잘된 후킹 방식'];
+const unmark = (s) => s
+  .replace(/^ {0,3}(?:#{1,6}[ \t]+|#{2,6}(?=[^#\s]))/gm, '')
+  .replace(/^( *)\* +/gm, '$1- ')
+  .split(/(`[^`\n]*`)/).map((part, i) => (i % 2 ? part : part
+    .replace(/(?<!\p{N})(?!(?<=\p{L})\*+\d)(\*{2,3})(?=\S)(.+?)(?<=\S)\1/gu, '$2')
+    .replace(/(?<![\p{L}\p{N}_*])\*(?=[^\s*])([^*\n]*?[^\s*])\*(?![*\w])/gu, '$1'))).join('');
+
 export function check(answers) {
   const problems = [];
   if (!PLATFORM[answers['플랫폼']]) problems.push('플랫폼: instagram 또는 tiktok 중 하나로 적는다');
@@ -72,6 +83,7 @@ export function values(answers) {
   const out = {};
   // 여러 줄 답(기존 영상 틀)은 줄 앞 들여쓰기를 살린다
   for (const k of ASKED) out[k] = k === '기존 영상 틀' ? String(answers[k]).replace(/^\n+|\s+$/g, '') : String(answers[k]).trim();
+  for (const k of FROM_BRIEF) out[k] = unmark(out[k]);
   out['영상 부르는 말'] = p.word;
   out['레퍼런스 주소 형식'] = p.ref();
   out['플랫폼 참고'] = p.note;

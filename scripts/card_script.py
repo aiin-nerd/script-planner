@@ -359,6 +359,22 @@ def md_html(md):
     return ''.join(out_)
 
 
+def plain_text(v):
+    """마크다운 기호(##, ** 등)를 걷어 낸 보통 글. 해시태그·셈·아이디 속 기호와 번호·'- ' 목록은 남긴다"""
+    out_ = []
+    for ln in re.sub(r'\r\n?', '\n', str(v or '')).split('\n'):
+        if re.match(r'^\s*(```.*|([-*_])(\s*\2){2,}\s*)$', ln):  # 코드 울타리, 구분선
+            continue
+        ln = re.sub(r'^\s{0,3}(?:#{1,6}\s+|#{2,6}(?=[^#\s]))(.*?)(?:\s+#+)?\s*$', r'\1', ln)
+        ln = re.sub(r'^\s{0,3}>\s?', '', ln)
+        ln = re.sub(r'^(\s*)\*\s+', r'\1- ', ln)
+        ln = re.sub(r'(?<!\d)(?!(?<=[^\W\d_])\*+\d)(\*{2,3})(?=\S)(.+?)(?<=\S)\1', r'\2', ln)
+        ln = re.sub(r'(?<![\w@./])__(?=\S)(.+?)__(?![A-Za-z0-9_])', r'\1', ln)
+        ln = re.sub(r'(?<![\w*])\*(?=[^\s*])([^*]*?[^\s*])\*(?![*A-Za-z0-9_])', r'\1', ln)
+        out_.append(re.sub(r'`([^`]+)`', r'\1', ln))
+    return re.sub(r'\n{3,}', '\n\n', '\n'.join(out_))
+
+
 def validate_draft(d):
     errs = []
     hooks = d.get('hooks')
@@ -693,13 +709,13 @@ def cmd_context():
         user_doc, metas, _ = strip_ai(my.get('doc'))
         if p.get('status') == 'adopted' and user_doc.strip() and my.get('docBase'):
             edited.append({'id': p.get('id'), 'title': strip_prefix(display_title(p)), 'doc': user_doc[:20000]})
-    ctx = {'ownerStory': acc.get('ownerStory') or '', 'brief': acc.get('brief') or '', 'pillars': acc.get('pillars') or [],
+    ctx = {'ownerStory': acc.get('ownerStory') or '', 'brief': plain_text(acc.get('brief')), 'pillars': acc.get('pillars') or [],
            'myPosts': mine, 'editedPlans': edited[-10:],
            'otherPlans': [{'id': p.get('id'), 'title': strip_prefix(display_title(p)), 'topic': (p.get('my') or {}).get('topic') or p.get('topic') or '', 'status': p.get('status'), 'stage': p.get('stage')} for p in stj.get('scriptPlans') or []]}
     os.makedirs(WORK, exist_ok=True)
     path = os.path.join(WORK, '_context.json')
     json.dump(ctx, open(path, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-    out({'ok': True, 'contextJson': path, 'ownerStoryLen': len(ctx['ownerStory']), 'briefLen': len(str(ctx['brief'])),
+    out({'ok': True, 'contextJson': path, 'ownerStoryLen': len(ctx['ownerStory']), 'briefLen': len(ctx['brief']),
          'myPosts': len(mine), 'editedPlans': len(ctx['editedPlans']), 'otherPlans': len(ctx['otherPlans'])})
 
 

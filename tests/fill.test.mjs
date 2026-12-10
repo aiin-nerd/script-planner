@@ -124,3 +124,24 @@ test('도우미의 자체 시험이 통과한다 (파이썬이 있는 PC 에서�
   assert.equal(j.ok, true, JSON.stringify(j.tests.filter((x) => !x.pass)));
   assert.ok(j.tests.length >= 15);
 });
+
+// ── 채널 정체성에서 옮겨 온 답의 마크다운 기호 (1.3.2) ──
+test('답에 섞인 마크다운 제목·굵게 기호는 지시문에 넣을 때 걷어 내고, 적어 둔 답은 그대로 둔다', () => {
+  const answers = { ...cardBase(), '주요 주제': '## 동네 빵집의 하루\n**빵 만드는 과정**', '기존 영상 틀': '  1. **훅**: 오늘 구운 빵\n  * 마무리: 맺음말', '잘된 후킹 방식': '*결과* 먼저 #빵스타그램 2**3' };
+  const before = structuredClone(answers);
+  for (const out of [fill(template, answers), fillCard(cardTemplate, answers, { kitDir: '/kit', python: 'python3' })]) {
+    assert.ok(out.includes('동네 빵집의 하루\n빵 만드는 과정'));
+    assert.ok(!out.includes('## 동네 빵집') && !out.includes('**빵 만드는'));
+    assert.ok(out.includes('  1. 훅: 오늘 구운 빵\n  - 마무리: 맺음말'), '줄 앞 들여쓰기는 남는다');
+    assert.ok(out.includes('결과 먼저 #빵스타그램 2**3'), '해시태그와 셈은 그대로다');
+    assert.ok(out.includes('`사장:`·`자막:`') && out.includes('`**[이름]**`'), '형식을 가리키는 기호는 그대로다');
+  }
+  assert.deepEqual(answers, before);
+  const code = fill(template, { ...base(), '구체적으로 쓸 것': '구간 이름은 `**[훅]**` 꼴로 쓴다.', '계정 아이디': '__my_id__' });
+  assert.ok(code.includes('구간 이름은 `**[훅]**` 꼴로 쓴다.') && code.includes('@__my_id__(샘플 가게)'));
+});
+
+test('지시문과 설치 안내는 채널 정체성의 기호를 빼고 읽되 저장된 글은 고치지 않게 한다', () => {
+  const install = fs.readFileSync(path.join(KIT, '설치.md'), 'utf8');
+  for (const t of [template, install]) assert.match(t, /채널 정체성[^\n]*`##`·`\*\*`[^\n]*기호는 빼고[^\n]*고치지 않는다/);
+});

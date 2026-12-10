@@ -345,3 +345,22 @@ test('참고 파일의 채널 정체성은 마크다운 기호를 걷어 내고,
   assert.equal((await read(null)).brief, '');
   assert.equal(db.posts, 0);
 }));
+
+// ── 출처 메모는 줄이지 않고 전부 (1.3.2) ──
+test('긴 출처 메모와 여러 줄 메모가 카드에 끝까지 들어간다', { skip }, () => bench(async ({ db, run, file }) => {
+  const long = '첫 3초에 결과 화면을 먼저 보여 주고 과정을 거꾸로 풀어 가는 구성이 좋았어요. '.repeat(12) + '마지막 문장까지 보여야 해요.';
+  const draft = file('draft.json', { ...DRAFT, sources: [{ name: '참고 영상', url: 'https://example.com/a', status: '읽음', note: long + '\n댓글에는 비용 질문이 많았어요 <b>.\n' }] });
+  await run('lock', 'r1');
+  const c = (await run('list')).json.targets[0];
+  const w = await run('write', c.id, c.fp, draft, 'r1');
+  assert.equal(w.code, 0, w.out);
+  assert.ok(db.plans[0].my.doc.includes(`<li>참고 영상 — 읽음 · https://example.com/a · ${long}<br>댓글에는 비용 질문이 많았어요 &lt;b&gt;.</li>`));
+}));
+
+test('지시문: 출처 메모를 한 줄로 줄이거나 끊지 않고, 대시보드가 받는 길이 안에서 끝맺게 한다', () => {
+  const daily = fs.readFileSync(path.join(KIT, 'prompts', '매일할일.md'), 'utf8');
+  const card = fs.readFileSync(path.join(KIT, 'prompts', '카드대본.md'), 'utf8');
+  for (const t of [daily, card]) assert.match(t, /출처 메모\(`note`\)는 한 줄로 줄이거나 "…"로 끊지 않고 끝까지 쓴다/);
+  assert.match(daily, /출처 메모\(`note`\)[^\n]*300자/);
+  assert.ok(!daily.includes('그 계정 평소 N배 · 한 줄"'));
+});

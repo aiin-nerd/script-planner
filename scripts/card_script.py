@@ -407,7 +407,7 @@ def render_block(d, v, card_id, fp, run_id, at):
              '<p><strong>완성 대본</strong></p>', md_html(d['script']),
              '<p><strong>기획 의도</strong></p>', md_html(d['intent']),
              '<p><strong>출처 · 읽음 상태</strong></p>',
-             '<ul>' + ''.join('<li>%s — %s%s%s</li>' % (esc(s['name']), esc(s['status']), (' · ' + esc(s['url'])) if s.get('url') else '', (' · ' + esc(s['note'])) if s.get('note') else '') for s in d['sources']) + '</ul>']
+             '<ul>' + ''.join('<li>%s — %s%s%s</li>' % (esc(s['name']), esc(s['status']), (' · ' + esc(s['url'])) if s.get('url') else '', (' · ' + '<br>'.join(esc(s['note']).strip().splitlines())) if s.get('note') else '') for s in d['sources']) + '</ul>']
     nc = [x for x in d.get('needsCheck') or [] if str(x).strip()]
     parts += ['<p><strong>확인 필요</strong></p>', ('<ul>' + ''.join('<li>%s</li>' % inline(x) for x in nc) + '</ul>') if nc else '<p>없음</p>',
               '<p>%s</p>' % END_TXT.format(v=v)]

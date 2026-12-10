@@ -44,6 +44,7 @@ TARGET_STAGE = None   # setup 으로 정한 단계의 key
 TARGET_LABEL = None   # 그때의 단계 이름 — 이름이 바뀌면 그 회차는 멈춘다
 
 
+# 내보내는 값 중 report·error·reason 은 사람에게 그대로 보여 줄 쉬운 말이다. 내부 번호·오류 코드는 detail 에만 넣는다.
 def out(obj, code=0):
     print(json.dumps(obj, ensure_ascii=False, indent=1))
     sys.exit(code)
@@ -95,7 +96,7 @@ def login():
     try:
         _req('/api/login', {'key': c['key']}).read()
     except Exception as e:
-        out({'ok': False, 'error': '대시보드 로그인에 실패했어요 (%s). 접속 파일의 주소와 키를 확인해 주세요.' % str(e)[:120]}, 2)
+        out({'ok': False, 'error': '대시보드 로그인에 실패했어요. 접속 파일의 주소와 키를 확인해 주세요.', 'detail': str(e)[:120]}, 2)
     try:
         c['jar'].save(ignore_discard=True)
         os.chmod(c['jar'].filename, 0o600)
@@ -110,9 +111,9 @@ def get_json(path):
         except urllib.error.HTTPError as e:
             if e.code == 401 and attempt == 1:
                 login(); continue
-            out({'ok': False, 'error': '대시보드 응답 오류 %s (%s)' % (e.code, path)}, 2)
+            out({'ok': False, 'error': '대시보드가 자료를 보내 주지 못했어요. 다음 확인 때 다시 해 볼게요.', 'detail': 'HTTP %s %s' % (e.code, path)}, 2)
         except Exception as e:
-            out({'ok': False, 'error': '대시보드에 연결하지 못했어요 (%s)' % str(e)[:200]}, 2)
+            out({'ok': False, 'error': '대시보드에 연결하지 못했어요. 다음 확인 때 다시 해 볼게요.', 'detail': str(e)[:200]}, 2)
 
 
 def load_target():
@@ -192,16 +193,20 @@ def post(payload):
             login()
             return go()
     except urllib.error.HTTPError as e:
-        return {'ok': False, 'error': 'HTTP %s %s' % (e.code, e.read().decode('utf-8', 'replace')[:300])}
+        return {'ok': False, 'detail': 'HTTP %s %s' % (e.code, e.read().decode('utf-8', 'replace')[:300])}
     except Exception as e:  # 연결 오류
-        return {'ok': False, 'error': str(e)[:300]}
+        return {'ok': False, 'detail': str(e)[:300]}
+
+
+def post_detail(r):
+    return str(r.get('detail') or r.get('error') or r)[:300]
 
 
 def read_stages():
     r = post({'type': 'scriptPlanStages'})  # 화면이 탭을 열 때 쓰는 읽기 요청 (action 없음 = 변경 없음)
     stages = r.get('stages') if r.get('ok') else None
     if not stages:
-        return None, '단계 목록을 읽지 못했어요: %s (보드에서 단계를 더하고 없앨 수 있는 판의 대시보드여야 해요)' % r.get('error')
+        return None, {'ok': False, 'error': '보드의 단계 목록을 읽지 못했어요. 단계를 더하고 없앨 수 있는 판의 대시보드여야 해요.', 'detail': post_detail(r)}
     return stages, None
 
 
@@ -209,10 +214,11 @@ def check_stage():
     load_target()
     stages, err = read_stages()
     if err:
-        return {'ok': False, 'error': err}
+        return err
     hit = [s for s in stages if s.get('key') == TARGET_STAGE]
     if not hit or hit[0].get('label') != TARGET_LABEL:
-        return {'ok': False, 'error': '대상 칸 불일치 — key %s 의 이름이 %r (기대 %r). 이번 회차 중지' % (TARGET_STAGE, hit[0].get('label') if hit else None, TARGET_LABEL), 'stages': stages}
+        why = "보드의 '%s' 칸 이름이 '%s'(으)로 바뀌었어요." % (TARGET_LABEL, hit[0].get('label')) if hit else "보드에 '%s' 칸이 없어요." % TARGET_LABEL
+        return {'ok': False, 'error': why + ' 이번에는 아무것도 쓰지 않았어요.', 'stages': stages}
     return {'ok': True, 'stages': stages}
 
 
@@ -269,7 +275,7 @@ def note_fail(cid, fp, run_id, kind, reason, title=None):
     if stopped:
         told_before(rec, fp, 'skip_repeat:' + kind, run_id)
     save_state(st)
-    return {'reason': reason, 'failCount': count, 'stopped': stopped}
+    return {'error': reason, 'reason': reason, 'failCount': count, 'stopped': stopped}
 
 
 def classify(p, st, run_id=None):
@@ -402,7 +408,7 @@ def cmd_lock(run_id):
             info = {}
         age = time.time() - os.path.getmtime(LOCK)
         if age < 3 * 3600 and info.get('run') != run_id:
-            out({'ok': False, 'locked': True, 'by': info, 'ageMin': round(age / 60)}, 5)
+            out({'ok': False, 'locked': True, 'error': '앞선 실행이 아직 끝나지 않아서 이번에는 건너뛰었어요.', 'by': info, 'ageMin': round(age / 60)}, 5)
         os.remove(LOCK)
     fd = os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
     os.write(fd, json.dumps({'run': run_id, 'at': now_local().isoformat(), 'pid': os.getpid()}).encode())
@@ -417,7 +423,7 @@ def cmd_unlock(run_id):
         except Exception:
             info = {}
         if info.get('run') not in (run_id, None):
-            out({'ok': False, 'error': '다른 회차의 잠금이라 풀지 않음', 'by': info}, 5)
+            out({'ok': False, 'error': '다른 실행이 쓰는 중이라 잠금을 풀지 않았어요.', 'by': info}, 5)
         os.remove(LOCK)
     out({'ok': True})
 
@@ -426,9 +432,9 @@ def require_lock(run_id):
     try:
         info = json.load(open(LOCK, encoding='utf-8'))
     except Exception:
-        out({'ok': False, 'error': '잠금 없이 쓰기 금지 — lock 먼저'}, 5)
+        out({'ok': False, 'error': '실행 잠금을 먼저 얻어야 쓸 수 있어요.'}, 5)
     if info.get('run') != run_id:
-        out({'ok': False, 'error': '다른 회차가 잠금 보유', 'by': info}, 5)
+        out({'ok': False, 'error': '다른 실행이 쓰는 중이라 쓰지 않았어요.', 'by': info}, 5)
 
 
 # ── 명령 ──
@@ -439,7 +445,7 @@ def find(stj, cid):
 def cmd_list():
     sc = check_stage()
     if not sc['ok']:
-        out({'ok': False, 'error': sc['error'], 'stages': sc.get('stages')}, 2)
+        out(sc, 2)
     stj = fresh_state()
     plans = stj.get('scriptPlans') or []
     st = load_state()
@@ -451,9 +457,13 @@ def cmd_list():
             t['quiet'] = told_before(st.setdefault('cards', {}).setdefault(t['id'], {'versions': []}), t['fp'], what, run_id)
     if run_id:
         save_state(st)
-    todo = [t for t in targets if t['status'] in ('new', 'changed', 'need_prefix')]
-    out({'ok': True, 'stageKey': TARGET_STAGE, 'stageLabel': TARGET_LABEL, 'totalPlans': len(plans),
-         'targetCount': len(targets), 'todoCount': len(todo), 'targets': targets, 'checkedAt': now_local().isoformat()})
+    write = sum(t['status'] in ('new', 'changed') for t in targets)
+    report = '대본이 필요한 카드 %d개를 찾았어요. %d개 중 %d개예요.' % (write, len(plans), write) if write else '대본이 필요한 카드가 없어요. %d개를 확인했어요.' % len(plans)
+    title_only = sum(t['status'] == 'need_prefix' for t in targets)
+    if title_only:
+        report += ' 제목 표시만 남은 카드가 %d개 있어요.' % title_only
+    out({'ok': True, 'report': report, 'stageKey': TARGET_STAGE, 'stageLabel': TARGET_LABEL, 'totalPlans': len(plans),
+         'targetCount': len(targets), 'todoCount': write + title_only, 'targets': targets, 'checkedAt': now_local().isoformat()})
 
 
 def cmd_dump(cid):
@@ -461,7 +471,7 @@ def cmd_dump(cid):
     stj = fresh_state()
     p = find(stj, cid)
     if not p:
-        out({'ok': False, 'error': '카드 없음'}, 3)
+        out({'ok': False, 'error': '카드를 찾지 못했어요.'}, 3)
     d = os.path.join(WORK, re.sub(r'[^\w.-]', '_', cid))
     os.makedirs(d, exist_ok=True)
     json.dump(p, open(os.path.join(d, 'card.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
@@ -479,11 +489,11 @@ def cmd_dump(cid):
 def precheck(stj, cid, fp):
     p = find(stj, cid)
     if not p:
-        return None, '카드가 사라짐'
+        return None, '카드가 보드에서 없어졌어요.'
     if p.get('stage') != TARGET_STAGE:
-        return p, '칸이 바뀜 (stage=%s)' % p.get('stage')
+        return p, '카드가 다른 칸으로 옮겨져서 쓰지 않았어요.'
     if fingerprint(p) != fp:
-        return p, '사용자 입력이 바뀜 (fp %s → %s) — 다음 회차 재검토' % (fp, fingerprint(p))
+        return p, '그사이 카드 내용이 바뀌어서 쓰지 않았어요. 다음 확인 때 다시 볼게요.'
     return p, None
 
 
@@ -504,6 +514,9 @@ def record(cid, title, fp, v, run_id, step, extra=None):
     save_state(st)
 
 
+PREFIX_FAILED = '대본은 카드에 들어갔는데 제목에 [초안 완료]를 붙이지 못했어요.'
+
+
 def set_prefix(cid, fp, run_id, v):
     stj = fresh_state()
     p, err = precheck(stj, cid, fp)
@@ -511,7 +524,7 @@ def set_prefix(cid, fp, run_id, v):
         return {'ok': False, 'step': 'prefix_precheck', 'error': err}
     _, metas, _ = strip_ai((p.get('my') or {}).get('doc'))
     if not any(m['fp'] == fp and m['card'] == cid for m in metas):
-        return {'ok': False, 'step': 'prefix_precheck', 'error': '검증된 AI 블록이 카드에 없어 접두사를 붙이지 않음'}
+        return {'ok': False, 'step': 'prefix_precheck', 'error': '카드에 저장된 초안이 없어서 제목 표시를 붙이지 않았어요.'}
     cur = display_title(p)
     if cur.startswith(PREFIX.strip()):
         return {'ok': True, 'step': 'prefix', 'note': '이미 접두사 있음', 'title': cur}
@@ -522,7 +535,7 @@ def set_prefix(cid, fp, run_id, v):
     my['title'] = new_title
     r = post({'type': 'scriptPlan', 'id': cid, 'my': my})
     if not r.get('ok'):
-        return {'ok': False, 'step': 'prefix_post', 'error': r.get('error') or r}
+        return {'ok': False, 'step': 'prefix_post', 'error': PREFIX_FAILED, 'detail': post_detail(r)}
     after = find(fresh_state(), cid)
     probs = []
     if not after:
@@ -533,14 +546,14 @@ def set_prefix(cid, fp, run_id, v):
         if protected_view(after) != before: probs.append('다른 필드가 바뀜')
         if fingerprint(after) != fp: probs.append('fp 가 바뀜')
     if probs:
-        return {'ok': False, 'step': 'prefix_verify', 'error': '; '.join(probs)}
+        return {'ok': False, 'step': 'prefix_verify', 'error': PREFIX_FAILED, 'detail': '; '.join(probs)}
     return {'ok': True, 'step': 'prefix', 'title': new_title}
 
 
 def prefix_fail(cid, fp, run_id, pr):
     if pr['ok'] or pr['step'] == 'prefix_precheck':  # 그사이 카드가 바뀐 것은 되풀이되는 실패가 아니다
         return {}
-    return note_fail(cid, fp, run_id, 'prefix', '대본은 카드에 들어갔는데 제목에 [초안 완료]를 붙이지 못했어요.')
+    return note_fail(cid, fp, run_id, 'prefix', PREFIX_FAILED)
 
 
 def cmd_write(cid, fp, draft_path, run_id):
@@ -556,7 +569,7 @@ def cmd_write(cid, fp, draft_path, run_id):
         out({'ok': False, 'step': 'precheck', 'error': err}, 3)
     cls = classify(p, load_state(), run_id)
     if cls['status'] not in ('new', 'changed'):
-        out({'ok': False, 'step': 'precheck', 'error': '처리 대상 상태 아님: %s' % cls['status']}, 3)
+        out({'ok': False, 'step': 'precheck', 'error': cls['reason'] or '이미 같은 내용으로 초안을 쓴 카드라 다시 쓰지 않았어요.', 'detail': cls['status']}, 3)
     my0 = dict(p.get('my') or {})
     base = my0.get('doc') or ''
     _, metas, _ = strip_ai(base)
@@ -565,20 +578,20 @@ def cmd_write(cid, fp, draft_path, run_id):
     block = render_block(d, v, cid, fp, run_id, at)
     new_doc = base + block
     if len(new_doc) > DOC_LIMIT:
-        out({'ok': False, 'step': 'size', 'error': '본문이 %d자로 한도 초과 — 보류' % len(new_doc),
+        out({'ok': False, 'step': 'size', 'detail': '본문 %d자' % len(new_doc),
              **note_fail(cid, fp, run_id, 'size', '카드 글이 너무 길어서 초안을 더 붙일 수 없어요.', display_title(p))}, 4)
     before = protected_view(p)
     before_title = display_title(p)
     # 쓰기 직전 한 번 더 재조회
     p2, err = precheck(fresh_state(), cid, fp)
     if err or (p2.get('my') or {}).get('doc') != base or protected_view(p2) != before:
-        out({'ok': False, 'step': 'precheck2', 'error': err or '직전 재조회에서 원문이 바뀜'}, 3)
+        out({'ok': False, 'step': 'precheck2', 'error': err or '그사이 카드가 바뀌어서 쓰지 않았어요. 다음 확인 때 다시 볼게요.'}, 3)
     my = dict(p2.get('my') or {})
     my['doc'] = new_doc
     r = post({'type': 'scriptPlan', 'id': cid, 'my': my})
     if not r.get('ok'):
-        record(cid, before_title, fp, v, run_id, 'post_failed', {'error': str(r.get('error'))[:300]})
-        out({'ok': False, 'step': 'post', 'error': r.get('error') or r,
+        record(cid, before_title, fp, v, run_id, 'post_failed', {'error': post_detail(r)})
+        out({'ok': False, 'step': 'post', 'detail': post_detail(r),
              **note_fail(cid, fp, run_id, 'post', '대시보드가 초안을 저장하지 못했어요.', before_title)}, 6)
     after = find(fresh_state(), cid)
     probs = []
@@ -593,7 +606,7 @@ def cmd_write(cid, fp, draft_path, run_id):
         if fingerprint(after) != fp: probs.append('fp 가 바뀜')
     if probs:
         record(cid, before_title, fp, v, run_id, 'verify_failed', {'error': '; '.join(probs)})
-        out({'ok': False, 'step': 'verify', 'error': '; '.join(probs), 'v': v,
+        out({'ok': False, 'step': 'verify', 'detail': '; '.join(probs), 'v': v,
              **note_fail(cid, fp, run_id, 'verify', '저장한 뒤 다시 읽어 보니 카드 내용이 달랐어요. 카드를 한 번 봐 주세요.', before_title)}, 6)
     record(cid, before_title, fp, v, run_id, 'block_verified', {'docLen': len(new_doc), 'baseLen': len(base)})
     pr = set_prefix(cid, fp, run_id, v)
@@ -607,7 +620,7 @@ def cmd_prefix(cid, fp, run_id):
     require_lock(run_id)
     p = find(fresh_state(), cid)
     if not p:
-        out({'ok': False, 'error': '카드 없음'}, 3)
+        out({'ok': False, 'error': '카드를 찾지 못했어요.'}, 3)
     _, metas, _ = strip_ai((p.get('my') or {}).get('doc'))
     v = max([m['v'] for m in metas if m['fp'] == fp] + [0])
     pr = set_prefix(cid, fp, run_id, v)
@@ -623,7 +636,8 @@ def cmd_hold(cid, fp, run_id, reason):
     p, err = precheck(fresh_state(), cid, fp)
     if err:
         out({'ok': False, 'step': 'precheck', 'error': err}, 3)
-    out({'ok': True, 'id': cid, **note_fail(cid, fp, run_id, 'material', ' '.join(reason.split()), display_title(p))})
+    n = note_fail(cid, fp, run_id, 'material', ' '.join(reason.split()), display_title(p))
+    out({'ok': True, 'reason': n['reason'], 'failCount': n['failCount'], 'stopped': n['stopped']})
 
 
 def cmd_runlog(path):
@@ -643,7 +657,7 @@ def cmd_runlog(path):
 
 def cmd_check():
     sc = check_stage()
-    out({'ok': sc['ok'], 'stageKey': TARGET_STAGE, 'stageLabel': TARGET_LABEL, 'error': sc.get('error'),
+    out({'ok': sc['ok'], 'stageKey': TARGET_STAGE, 'stageLabel': TARGET_LABEL, 'error': sc.get('error'), 'detail': sc.get('detail'),
          'stages': [s.get('label') for s in sc.get('stages') or []]}, 0 if sc['ok'] else 2)
 
 
@@ -651,7 +665,7 @@ def cmd_setup(label):
     label = (label or '').strip()
     stages, err = read_stages()
     if err:
-        out({'ok': False, 'error': err}, 2)
+        out(err, 2)
     hit = [s for s in stages if s.get('label') == label]
     if len(hit) != 1:
         out({'ok': False, 'error': '보드에 "%s" 단계가 없어요. 지금 있는 단계: %s' % (label, ', '.join(s.get('label', '') for s in stages))}, 2)

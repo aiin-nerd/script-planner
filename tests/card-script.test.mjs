@@ -264,3 +264,68 @@ test('지시문: 같은 까닭으로 쉬는 카드는 오류로 다시 보고하
   const t = fs.readFileSync(path.join(KIT, 'prompts', '카드대본.md'), 'utf8');
   for (const s of ['`skip_repeat`', '`hold <카드ID> <fp> <회차>', '`quiet: true`', '카드에 한 줄 더하면 다시 볼게요']) assert.ok(t.includes(s), s);
 });
+
+// ── 보고 문장은 쉬운 말로 (1.3.2) ──
+// 사람에게 보이는 칸(report·error·reason)에는 카드·칸의 내부 번호나 오류 코드가 없다. 기술 내용은 detail 에만 있다.
+const INTERNAL = /m-\d|c_write1|\b[0-9a-f]{16}\b|HTTP|\bfp\b|\bkey\b|stage|\/api\/|boom|hold_|need_|skip_|done/;
+const plain = (j) => {
+  const lines = [j.report, j.error, j.reason, j.prefix?.error, ...(j.targets || []).map((t) => t.reason)].filter(Boolean);
+  for (const l of lines) { assert.equal(typeof l, 'string'); assert.doesNotMatch(l, INTERNAL); assert.match(l, /요\./); }
+  return lines;
+};
+
+test('목록의 보고 문장은 카드 수만 쉬운 말로 알린다', { skip }, () => bench(async ({ db, run, file }) => {
+  const report = async () => { const j = (await run('list')).json; plain(j); return j.report; };
+  assert.equal(await report(), '대본이 필요한 카드 1개를 찾았어요. 2개 중 1개예요.');
+  for (let i = 3; i <= 175; i++) db.plans.push({ ...db.plans[1], id: 'm-' + i });
+  assert.equal(await report(), '대본이 필요한 카드 1개를 찾았어요. 175개 중 1개예요.');
+  db.failTitle = true;
+  await run('lock', 'r1');
+  const c = (await run('list')).json.targets[0];
+  await run('write', c.id, c.fp, file('draft.json', DRAFT), 'r1');
+  assert.equal(await report(), '대본이 필요한 카드가 없어요. 175개를 확인했어요. 제목 표시만 남은 카드가 1개 있어요.');
+  db.failTitle = false;
+  await run('prefix', c.id, c.fp, 'r1');
+  assert.equal(await report(), '대본이 필요한 카드가 없어요. 175개를 확인했어요.');
+}));
+
+test('멈추거나 실패한 까닭도 쉬운 말이고, 내부 번호와 오류 코드는 detail 에만 있다', { skip }, () => bench(async ({ db, run, file }) => {
+  const draft = file('draft.json', DRAFT);
+  const failed = async (code, ...args) => { const r = await run(...args); assert.equal(r.code, code, r.out); assert.ok(plain(r.json).length, r.out); return r.json; };
+  const fp = (await run('list')).json.targets[0].fp;
+  await failed(5, 'write', 'm-1', fp, draft, 'r1');
+  await run('lock', 'r1');
+  await failed(5, 'lock', 'r2');
+  await failed(5, 'unlock', 'r2');
+  await failed(5, 'write', 'm-1', fp, draft, 'r2');
+  await failed(3, 'dump', 'm-999');
+  await failed(3, 'write', 'm-999', fp, draft, 'r1');
+  await failed(3, 'write', 'm-1', '0123456789abcdef', draft, 'r1');
+  await failed(4, 'write', 'm-1', fp, file('bad.json', { ...DRAFT, hooks: [] }), 'r1');
+  db.failPost = true;
+  assert.match((await failed(6, 'write', 'm-1', fp, draft, 'r1')).detail, /HTTP 500/);
+  db.failPost = false; db.failTitle = true;
+  await failed(7, 'write', 'm-1', fp, draft, 'r1');
+  await failed(7, 'prefix', 'm-1', fp, 'r1');
+  db.failTitle = false;
+  await run('prefix', 'm-1', fp, 'r1');
+  await failed(3, 'write', 'm-1', fp, draft, 'r1');
+  db.plans[0].stage = 'plan';
+  await failed(3, 'write', 'm-1', fp, draft, 'r1');
+  db.stages[1].label = '이름 바뀜';
+  assert.match((await failed(2, 'list')).error, /'대본 써 주세요'.*'이름 바뀜'/);
+  await failed(2, 'check');
+  db.stages.splice(1, 1);
+  await failed(2, 'list');
+}));
+
+test('지시문의 보고 규칙: 내부 번호를 적지 않고 실패한 까닭을 쉬운 말로 적는다', () => {
+  for (const name of ['카드대본.md', '매일할일.md']) {
+    const t = fs.readFileSync(path.join(KIT, 'prompts', name), 'utf8');
+    const report = t.slice(t.lastIndexOf('\n## '));
+    assert.match(report, /보고/);
+    assert.ok(report.includes('보고에 적지 않는다'), name);
+    assert.ok(report.includes('까닭을 쉬운 말로'), name);
+    assert.ok(!report.includes('[카드ID'), name);
+  }
+});

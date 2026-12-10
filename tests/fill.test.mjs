@@ -45,7 +45,7 @@ test('틱톡·외국어 답이면 틱톡 주소와 번역 병기 규칙이 들�
   assert.ok(out.includes('`→ `로 시작하는 한국어 번역'));
   assert.ok(out.includes('`영어 대사 / 한국어 번역` 꼴'));
   assert.ok(out.includes('shortcode 칸에 영상 번호'));
-  assert.ok(out.includes('"url": "", "note": "M-### · 조회수 · 한 줄 · https://www.tiktok.com/@sample.shop/video/<영상 번호>"'));
+  assert.ok(out.includes('"url": "", "note": "M-### · 조회수 · 참고한 점 · https://www.tiktok.com/@sample.shop/video/<영상 번호>"'));
   assert.ok(out.includes('card와 url을 비우고 주소는 note에'));
   assert.ok(out.includes('[data-e2e="video-views"]'));
 });
@@ -163,4 +163,14 @@ test('다른 지시문과 설치 안내가 적게 하는 날짜도 한국 날짜
   assert.ok(cardTemplate.includes('`YYYYMMDD-HHMM`(한국 시간) 꼴'));
   assert.ok(read('prompts', '주인이야기_첫채움.md').includes('날짜는 모두 한국 시간 기준이다'));
   assert.ok(read('설치.md').includes('한 줄 남긴다: 날짜(한국 시간)'));
+});
+
+// ── 출처 메모는 줄이지 않고 전부 (1.3.2) ──
+test('채운 지시문의 출처 예시는 내 영상까지 메모를 한 줄로 쓰라고 하지 않는다', () => {
+  for (const platform of ['instagram', 'tiktok']) {
+    const out = fill(template, { ...base(), '플랫폼': platform });
+    const notes = out.split('\n').filter((l) => l.trim().startsWith('{"where":'));
+    assert.equal(notes.length, 2, platform);
+    for (const l of notes) { assert.ok(l.includes('참고한 점'), l); assert.ok(!l.includes('한 줄'), l); }
+  }
 });

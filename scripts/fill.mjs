@@ -33,7 +33,7 @@ const PLATFORM = {
     ref: () => 'https://www.instagram.com/reel/<shortcode>/',
     note: '',
     // 주소에 계정 아이디가 들어간 꼴은 대시보드가 레퍼런스 카드로 읽지 않아 그냥 영상 링크로 열린다
-    mineSource: (id, story) => `{"where": "내 터진 영상|${story}", "card": "", "url": "https://www.instagram.com/${id}/reel/<shortcode>/", "note": "M-### · 조회수 · 한 줄"}`,
+    mineSource: (id, story) => `{"where": "내 터진 영상|${story}", "card": "", "url": "https://www.instagram.com/${id}/reel/<shortcode>/", "note": "M-### · 조회수 · 참고한 점"}`,
     mineRule: () => '내 영상(M-###)을 출처로 넣을 때는 card를 비우고 위처럼 계정 아이디가 들어간 내 영상 주소를 쓴다(대시보드 카드 상세가 레퍼런스 전용이라).',
     usual: () => '대시보드에 있는 같은 계정 레퍼런스들의 조회수 중앙값과 견준다. 같은 계정 영상이 하나뿐이면 "평소 대비 정보 없음"으로 적는다.',
   },
@@ -42,7 +42,7 @@ const PLATFORM = {
     ref: () => 'https://www.tiktok.com/@<계정>/video/<영상 번호>',
     note: '틱톡 대시보드에서는 shortcode 칸에 영상 번호가 들어 있다.',
     // 틱톡 주소는 대시보드가 레퍼런스 카드로 읽어 빈 상세가 뜨므로 url 을 비우고 주소는 note 에 적는다
-    mineSource: (id, story) => `{"where": "내 터진 영상|${story}", "card": "", "url": "", "note": "M-### · 조회수 · 한 줄 · https://www.tiktok.com/@${id}/video/<영상 번호>"}`,
+    mineSource: (id, story) => `{"where": "내 터진 영상|${story}", "card": "", "url": "", "note": "M-### · 조회수 · 참고한 점 · https://www.tiktok.com/@${id}/video/<영상 번호>"}`,
     mineRule: () => '내 영상(M-###)을 출처로 넣을 때는 card와 url을 비우고 주소는 note에 적는다(대시보드 카드 상세가 레퍼런스 전용이라 url을 넣으면 빈 상세가 뜬다).',
     usual: () => '어사이드 브라우저로 `https://www.tiktok.com/@<source_handle>` 프로필을 새 탭으로 열어 `[data-e2e="video-views"]` 조회수들과 `[data-e2e="followers-count"]`를 읽고, 최근 영상 조회수 중앙값과 견준다. 다 보면 그 탭은 닫는다. 프로필 숫자는 브라우저 탭으로 열어야 나온다. 연달아 열다 403이나 빈 화면이 나오면 잠깐 기다렸다 한 번 더 해 보고, 그래도 안 되면 대시보드에 있는 같은 계정 영상들의 중앙값으로 대신하고, 그것도 없으면 "평소 대비 정보 없음"으로 적는다. 틱톡 사이트는 이 프로필 확인 말고는 열지 않는다.',
   },

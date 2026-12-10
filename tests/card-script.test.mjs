@@ -364,3 +364,14 @@ test('지시문: 출처 메모를 한 줄로 줄이거나 끊지 않고, 대시�
   assert.match(daily, /출처 메모\(`note`\)[^\n]*300자/);
   assert.ok(!daily.includes('그 계정 평소 N배 · 한 줄"'));
 });
+
+// ── 날짜는 한국 시간 (1.3.2) ──
+test('도우미가 적는 날짜는 PC 시간대와 상관없이 한국 날짜다', { skip }, () => {
+  const code = 'import sys, datetime as d; sys.path.insert(0, sys.argv[1]); sys.dont_write_bytecode = True; import card_script as c; '
+    + 'print(*[c.now_kst(d.datetime(*t, tzinfo=d.timezone.utc)).isoformat() for t in [(2026,12,10,16,30), (2026,12,10,14,59), (2026,12,31,15,0)]], c.now_kst().utcoffset())';
+  const r = spawnSync(PY, ['-c', code, path.join(KIT, 'scripts')], { encoding: 'utf8', env: { ...process.env, TZ: 'UTC0' } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), '2026-12-11T01:30:00+09:00 2026-12-10T23:59:00+09:00 2027-01-01T00:00:00+09:00 9:00:00');
+  const src = fs.readFileSync(path.join(KIT, 'scripts', 'card_script.py'), 'utf8');
+  assert.doesNotMatch(src, /now_local|utcnow|\.astimezone\(\)/);
+});

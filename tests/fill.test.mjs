@@ -145,3 +145,22 @@ test('지시문과 설치 안내는 채널 정체성의 기호를 빼고 읽되 
   const install = fs.readFileSync(path.join(KIT, '설치.md'), 'utf8');
   for (const t of [template, install]) assert.match(t, /채널 정체성[^\n]*`##`·`\*\*`[^\n]*기호는 빼고[^\n]*고치지 않는다/);
 });
+
+// ── 날짜는 한국 시간 (1.3.2) ──
+test('매일 지시문이 알려 주는 식으로 오늘을 구하면 한국 날짜가 나온다', () => {
+  const out = fill(template, base());
+  const line = out.split('\n').find((l) => l.startsWith('- 오늘 날짜는'));
+  const code = /`(new Intl\.DateTimeFormat[^`]+)`/.exec(line)?.[1];
+  assert.ok(code, '날짜 구하는 식이 있다');
+  const at = (iso) => new Function('Date', `return ${code}`)(class extends Date { constructor() { super(iso); } });
+  assert.equal(at('2026-12-10T16:30:00Z'), '2026-12-11');
+  assert.equal(at('2026-12-10T14:59:59Z'), '2026-12-10');
+  assert.ok(line.includes('`toISOString()` 의 날짜는 쓰지 않는다'));
+});
+
+test('다른 지시문과 설치 안내가 적게 하는 날짜도 한국 날짜다', () => {
+  const read = (...p) => fs.readFileSync(path.join(KIT, ...p), 'utf8');
+  assert.ok(cardTemplate.includes('`YYYYMMDD-HHMM`(한국 시간) 꼴'));
+  assert.ok(read('prompts', '주인이야기_첫채움.md').includes('날짜는 모두 한국 시간 기준이다'));
+  assert.ok(read('설치.md').includes('한 줄 남긴다: 날짜(한국 시간)'));
+});

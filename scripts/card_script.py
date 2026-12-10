@@ -50,8 +50,12 @@ def out(obj, code=0):
     sys.exit(code)
 
 
-def now_local():
-    return datetime.datetime.now().astimezone()
+KST = datetime.timezone(datetime.timedelta(hours=9))
+
+
+def now_kst(now=None):
+    """기록과 초안에 적는 시각은 PC 시간대와 상관없이 한국 시간이다"""
+    return (now or datetime.datetime.now(datetime.timezone.utc)).astimezone(KST)
 
 
 # ── 접속 (키는 읽어서 로그인에만 쓴다. 내보내지 않는다) ──
@@ -271,7 +275,7 @@ def note_fail(cid, fp, run_id, kind, reason, title=None):
     before = before or {}
     count = before['count'] + 1 if (before.get('fp'), before.get('kind')) == (fp, kind) else 1
     stopped = count >= STOP_AFTER or kind == 'verify'
-    rec['fail'] = {'fp': fp, 'kind': kind, 'reason': reason, 'count': count, 'run': run_id, 'at': now_local().isoformat(), 'before': before}
+    rec['fail'] = {'fp': fp, 'kind': kind, 'reason': reason, 'count': count, 'run': run_id, 'at': now_kst().isoformat(), 'before': before}
     if stopped:
         told_before(rec, fp, 'skip_repeat:' + kind, run_id)
     save_state(st)
@@ -427,7 +431,7 @@ def cmd_lock(run_id):
             out({'ok': False, 'locked': True, 'error': '앞선 실행이 아직 끝나지 않아서 이번에는 건너뛰었어요.', 'by': info, 'ageMin': round(age / 60)}, 5)
         os.remove(LOCK)
     fd = os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    os.write(fd, json.dumps({'run': run_id, 'at': now_local().isoformat(), 'pid': os.getpid()}).encode())
+    os.write(fd, json.dumps({'run': run_id, 'at': now_kst().isoformat(), 'pid': os.getpid()}).encode())
     os.close(fd)
     out({'ok': True, 'lock': LOCK})
 
@@ -479,7 +483,7 @@ def cmd_list():
     if title_only:
         report += ' 제목 표시만 남은 카드가 %d개 있어요.' % title_only
     out({'ok': True, 'report': report, 'stageKey': TARGET_STAGE, 'stageLabel': TARGET_LABEL, 'totalPlans': len(plans),
-         'targetCount': len(targets), 'todoCount': write + title_only, 'targets': targets, 'checkedAt': now_local().isoformat()})
+         'targetCount': len(targets), 'todoCount': write + title_only, 'targets': targets, 'checkedAt': now_kst().isoformat()})
 
 
 def cmd_dump(cid):
@@ -521,7 +525,7 @@ def record(cid, title, fp, v, run_id, step, extra=None):
     if not ent:
         ent = {'fp': fp, 'v': v}
         rec['versions'].append(ent)
-    ent.update({'step': step, 'run': run_id, 'at': now_local().isoformat()})
+    ent.update({'step': step, 'run': run_id, 'at': now_kst().isoformat()})
     if step == 'done':
         rec.pop('fail', None)
         rec.pop('note', None)
@@ -590,7 +594,7 @@ def cmd_write(cid, fp, draft_path, run_id):
     base = my0.get('doc') or ''
     _, metas, _ = strip_ai(base)
     v = max([m['v'] for m in metas] + [x.get('v', 0) for x in ((load_state().get('cards') or {}).get(cid) or {}).get('versions', []) if x.get('step') != 'post_failed'] + [0]) + 1
-    at = now_local()
+    at = now_kst()
     block = render_block(d, v, cid, fp, run_id, at)
     new_doc = base + block
     if len(new_doc) > DOC_LIMIT:
@@ -659,7 +663,7 @@ def cmd_hold(cid, fp, run_id, reason):
 def cmd_runlog(path):
     os.makedirs(HOME, exist_ok=True)
     s = json.load(open(path, encoding='utf-8'))
-    s.setdefault('loggedAt', now_local().isoformat())
+    s.setdefault('loggedAt', now_kst().isoformat())
     with open(RUNS, 'a', encoding='utf-8') as f:
         f.write(json.dumps(s, ensure_ascii=False) + '\n')
     st, run_id = load_state(), s.get('run') or lock_run()
@@ -686,7 +690,7 @@ def cmd_setup(label):
     if len(hit) != 1:
         out({'ok': False, 'error': '보드에 "%s" 단계가 없어요. 지금 있는 단계: %s' % (label, ', '.join(s.get('label', '') for s in stages))}, 2)
     os.makedirs(HOME, exist_ok=True)
-    json.dump({'key': hit[0]['key'], 'label': label, 'at': now_local().isoformat()}, open(TARGET, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    json.dump({'key': hit[0]['key'], 'label': label, 'at': now_kst().isoformat()}, open(TARGET, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     out({'ok': True, 'stageKey': hit[0]['key'], 'stageLabel': label})
 
 
@@ -728,7 +732,7 @@ def cmd_selftest():
     fp0 = fingerprint(card)
     d = {'hooks': ['후킹 하나', '후킹 둘', '후킹 셋'], 'script': '첫 줄\n둘째 줄\n\n- 목록 <b>태그</b>', 'intent': '의도', 'sources': [{'name': '카드 원문', 'status': '읽음'}, {'name': 'https://example.com/a', 'status': '접근 불가', 'note': '403'}], 'needsCheck': ['수치 확인']}
     ok.append(('validate', validate_draft(d) == []))
-    blk = render_block(d, 1, 'm-test', fp0, 'run1', now_local())
+    blk = render_block(d, 1, 'm-test', fp0, 'run1', now_kst())
     c1 = copy.deepcopy(card); c1['my']['doc'] += blk
     ok.append(('원문 접두 보존', c1['my']['doc'].startswith(card['my']['doc'])))
     ok.append(('블록 추가 뒤 fp 동일', fingerprint(c1) == fp0))
@@ -741,7 +745,7 @@ def cmd_selftest():
     c2 = copy.deepcopy(c1); c2['my']['doc'] += '<p>추가 요청: 더 짧게 다시</p>'
     fp2 = fingerprint(c2)
     ok.append(('새 사용자 입력 → changed', fp2 != fp0 and classify(c2, {'cards': {}})['status'] == 'changed'))
-    c3 = copy.deepcopy(c2); c3['my']['doc'] += render_block(d, 2, 'm-test', fp2, 'run2', now_local())
+    c3 = copy.deepcopy(c2); c3['my']['doc'] += render_block(d, 2, 'm-test', fp2, 'run2', now_kst())
     ok.append(('v2 뒤 v1·원문 보존', c3['my']['doc'].startswith(c2['my']['doc']) and len(strip_ai(c3['my']['doc'])[1]) == 2 and fingerprint(c3) == fp2))
     c4 = copy.deepcopy(c1); c4['my']['doc'] = c4['my']['doc'].replace('<p>▲ AI 작성 초안 v1 끝</p>', '')
     ok.append(('마커 손상 → hold', classify(c4, {'cards': {}})['status'] == 'hold_marker_broken'))

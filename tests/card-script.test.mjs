@@ -32,6 +32,9 @@ function fakeDashboard() {
           db.posts++;
           const card = db.plans.find((x) => x.id === p.id);
           if (!card) return send(400, { error: '없음' });
+          if (db.failPost) return send(500, { error: 'boom' });
+          if (db.dropPost) return send(200, { ok: true }); // 받았다고 하고 저장하지 않는다
+          if (db.failTitle && p.my && p.my.title !== card.my.title) return send(500, { error: 'boom' });
           if (p.my) card.my = { ...card.my, ...p.my };
           card.editedAt = new Date().toISOString();
           return send(200, { ok: true });
@@ -135,4 +138,129 @@ test('가짜 대시보드에서 새 카드에 초안을 붙이고, 원문을 지
     server.close();
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+// ── 같은 카드가 같은 까닭으로 계속 막힐 때 (1.3.2) ──
+const DRAFT = { hooks: ['하나', '둘', '셋'], script: '나: 첫 대사', intent: '의도', sources: [{ name: '카드 원문', status: '읽음' }], needsCheck: [] };
+async function bench(fn) {
+  const { db, server, url } = await fakeDashboard();
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'card-script-'));
+  const envFile = path.join(tmp, 'dashboard.env');
+  fs.writeFileSync(envFile, `DASH_URL=${url}\nDASH_KEY=test-key\n`);
+  const env = { ...process.env, PYTHONIOENCODING: 'utf-8', SCRIPT_PLANNER_ENV: envFile, SCRIPT_PLANNER_HOME: path.join(tmp, 'home') };
+  const run = (...args) => new Promise((resolve) => {
+    const c = spawn(PY, [path.join(KIT, 'scripts', 'card_script.py'), ...args], { env });
+    let out = ''; c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; });
+    c.on('close', (code) => { let json = null; try { json = JSON.parse(out); } catch { /* 원문으로 본다 */ } resolve({ code, json, out }); });
+  });
+  const file = (name, obj) => { const f = path.join(tmp, name); fs.writeFileSync(f, JSON.stringify(obj)); return f; };
+  // 한 회차: 잠그고 목록을 보고, 할 일을 하고, 기록을 남기고 푼다
+  const round = async (name, work = async () => {}) => {
+    assert.equal((await run('lock', name)).code, 0);
+    const list = (await run('list')).json;
+    const did = await work(list.targets[0]);
+    assert.equal((await run('runlog', file('run.json', { run: name }))).code, 0);
+    await run('unlock', name);
+    return { list, card: list.targets[0], did };
+  };
+  try { await run('setup', '대본 써 주세요'); await fn({ db, run, file, round }); } finally { server.close(); fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+const skip = !PY && '파이썬이 없다';
+
+test('저장이 같은 까닭으로 두 번 실패한 카드는 세 번째부터 빼고, 한 번 알린 뒤에는 조용하다', { skip }, () => bench(async ({ db, run, file, round }) => {
+  const draft = file('draft.json', DRAFT);
+  db.failPost = true;
+  const write = (name) => (c) => run('write', c.id, c.fp, draft, name);
+  const a = await round('r1', write('r1'));
+  assert.equal(a.card.status, 'new');
+  assert.equal(a.did.code, 6);
+  assert.deepEqual([a.did.json.failCount, a.did.json.stopped], [1, false]);
+  const b = await round('r2', write('r2'));
+  assert.equal(b.card.status, 'new', '한 번 실패한 카드는 썼다고 치지 않고 다시 해 본다');
+  assert.deepEqual([b.did.json.failCount, b.did.json.stopped], [2, true]);
+  const c = await round('r3', write('r3'));
+  assert.equal(c.card.status, 'skip_repeat');
+  assert.equal(c.list.todoCount, 0, '할 일로 다시 세지 않는다');
+  assert.equal(c.card.quiet, true, '두 번째 회차에 이미 알렸다');
+  assert.ok(c.card.reason);
+  assert.equal(c.did.code, 3, '도우미도 쓰지 않는다');
+  // 카드가 바뀌면 다시 본다. 이번에는 성공하고 실패 기록이 지워진다
+  db.failPost = false;
+  db.plans[0].my.doc += '<p>한 줄 더</p>';
+  const d = await round('r4', write('r4'));
+  assert.equal(d.card.status, 'new');
+  assert.equal(d.did.code, 0, d.did.out);
+  assert.equal(d.did.json.v, 1, '저장되지 않은 초안은 판 번호를 쓰지 않는다');
+  assert.equal((await round('r5')).card.status, 'done');
+}));
+
+test('한 회차 안에서 여러 번 실패해도 한 번으로 세고, 까닭이 달라지면 처음부터 센다', { skip }, () => bench(async ({ db, run, file, round }) => {
+  const bad = file('bad.json', { ...DRAFT, hooks: ['하나'] });
+  const good = file('draft.json', DRAFT);
+  const a = await round('r1', async (c) => { await run('write', c.id, c.fp, bad, 'r1'); return run('write', c.id, c.fp, bad, 'r1'); });
+  assert.deepEqual([a.did.code, a.did.json.failCount], [4, 1]);
+  db.failPost = true;
+  const b = await round('r2', async (c) => { await run('write', c.id, c.fp, bad, 'r2'); return run('write', c.id, c.fp, good, 'r2'); });
+  assert.deepEqual([b.did.code, b.did.json.failCount], [6, 1]);
+  // 초안을 고쳐 다시 하느라 중간에 다른 실패가 끼어도, 회차의 마지막 까닭이 같으면 이어서 센다
+  const c = await round('r3', async (t) => { await run('write', t.id, t.fp, bad, 'r3'); return run('write', t.id, t.fp, good, 'r3'); });
+  assert.deepEqual([c.did.json.failCount, c.did.json.stopped], [2, true]);
+}));
+
+test('두 번째 회차에서 초안 형식이 또 틀려도, 그 회차 안에서 고쳐 다시 쓸 수 있다', { skip }, () => bench(async ({ run, file, round }) => {
+  const bad = file('bad.json', { ...DRAFT, hooks: ['하나'] });
+  await round('r1', (c) => run('write', c.id, c.fp, bad, 'r1'));
+  const b = await round('r2', async (c) => { assert.equal((await run('write', c.id, c.fp, bad, 'r2')).json.stopped, true); return run('write', c.id, c.fp, file('draft.json', DRAFT), 'r2'); });
+  assert.equal(b.did.code, 0, b.did.out);
+  assert.equal((await round('r3')).card.status, 'done');
+}));
+
+test('자료를 못 열어 미룬 카드도 두 번이면 쉬고, 카드가 바뀌면 다시 본다', { skip }, () => bench(async ({ db, run, round }) => {
+  const hold = (name, why) => (c) => run('hold', c.id, c.fp, name, why);
+  assert.equal((await run('hold', 'm-1', 'x', 'r0', '이유')).code, 5, '잠금 없이는 기록하지 않는다');
+  const a = await round('r1', hold('r1', '참고 문서가 비공개예요'));
+  assert.deepEqual([a.did.code, a.did.json.failCount, a.did.json.stopped], [0, 1, false]);
+  const b = await round('r2', hold('r2', '참고 문서를 열 권한이 없어요'));
+  assert.deepEqual([b.did.json.failCount, b.did.json.stopped], [2, true], '말이 조금 달라도 같은 까닭이다');
+  const c = await round('r3');
+  assert.deepEqual([c.card.status, c.card.quiet, c.card.reason], ['skip_repeat', true, '참고 문서를 열 권한이 없어요']);
+  db.plans[0].my.doc += '<p>문서를 공개로 바꿨어요</p>';
+  assert.equal((await round('r4')).card.status, 'new');
+  assert.equal(db.posts, 0, '미룸 기록은 이 PC 에만 남고 대시보드에는 쓰지 않는다');
+}));
+
+test('처음부터 쓸 수 없는 카드는 한 번만 알리고, 기록을 남기지 못한 회차는 알린 것으로 치지 않는다', { skip }, () => bench(async ({ db, run, round }) => {
+  db.plans[0].my.doc = ''; db.plans[0].bodyMd = '자동 기획 대본';
+  await run('lock', 'r0');
+  assert.equal((await run('list')).json.targets[0].quiet, false);
+  await run('unlock', 'r0'); // 기록 없이 끊긴 회차
+  const a = await round('r1');
+  assert.deepEqual([a.card.status, a.card.quiet, a.list.todoCount], ['hold_bodymd_only', false, 0]);
+  assert.equal((await round('r2')).card.quiet, true);
+  db.plans[0].bodyMd = '고친 자동 기획 대본';
+  assert.equal((await round('r3')).card.quiet, false, '카드가 바뀌면 다시 알린다');
+}));
+
+test('저장 확인에 실패한 카드는 썼다고 하지 않고, 겹쳐 쓰지 않도록 바로 쉰다', { skip }, () => bench(async ({ db, run, file, round }) => {
+  const draft = file('draft.json', DRAFT);
+  db.dropPost = true;
+  const a = await round('r1', (c) => run('write', c.id, c.fp, draft, 'r1'));
+  assert.deepEqual([a.did.code, a.did.json.stopped], [6, true]);
+  const b = await round('r2');
+  assert.deepEqual([b.card.status, b.card.quiet], ['skip_repeat', true]);
+}));
+
+test('제목 표시만 두 번 실패한 카드도 세 번째부터 쉰다', { skip }, () => bench(async ({ db, run, file, round }) => {
+  const draft = file('draft.json', DRAFT);
+  db.failTitle = true;
+  const a = await round('r1', (c) => run('write', c.id, c.fp, draft, 'r1'));
+  assert.deepEqual([a.did.code, a.did.json.failCount], [7, 1]);
+  const b = await round('r2', (c) => run('prefix', c.id, c.fp, 'r2'));
+  assert.deepEqual([b.card.status, b.list.todoCount, b.did.json.stopped], ['need_prefix', 1, true]);
+  assert.equal((await round('r3')).card.status, 'skip_repeat');
+}));
+
+test('지시문: 같은 까닭으로 쉬는 카드는 오류로 다시 보고하지 않고, 다시 보게 하는 법을 알려 준다', () => {
+  const t = fs.readFileSync(path.join(KIT, 'prompts', '카드대본.md'), 'utf8');
+  for (const s of ['`skip_repeat`', '`hold <카드ID> <fp> <회차>', '`quiet: true`', '카드에 한 줄 더하면 다시 볼게요']) assert.ok(t.includes(s), s);
 });

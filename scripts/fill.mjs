@@ -2,6 +2,7 @@
 // 지시문 채우기 — config/account.json 의 답으로 prompts/매일할일.md 의 [ ] 자리를 채워
 // routine/매일할일_채움.md 를 만든다. Node 표준 기능만 쓴다.
 // 답에 "카드 대본 단계 이름"이 있으면 prompts/카드대본.md 도 채워 routine/카드대본_채움.md 를 만든다(카드 대본 루틴은 골라 쓰는 것).
+// prompts/주제기획.md 는 늘 채워 routine/주제기획/SKILL.md 를 만든다(주제 기획 스킬 — 깔지는 골라서. 새로 답할 칸 없음).
 //
 //   node scripts/fill.mjs            채워서 routine/ 에 쓴다
 //   node scripts/fill.mjs --check    쓰지 않고 답이 다 찼는지만 본다
@@ -23,6 +24,13 @@ export const DERIVED = ['영상 부르는 말', '레퍼런스 주소 형식', '�
 // 카드 대본 루틴(골라 쓰는 것)의 칸 — 단계 이름을 적었을 때만 본다
 export const CARD_ASKED = ['카드 대본 단계 이름', '카드 확인 주기'];
 export const CARD_DERIVED = ['카드 후킹 언어 규칙', '키트 폴더', '파이썬 명령'];
+// 주제 기획 스킬(골라 쓰는 것)이 쓰는 칸 — 매일 지시문과 같은 답만 쓴다
+export const TOPIC_SKILL_NAME = 'topic-script-plans';
+export const TOPIC_USED = ['계정 아이디', '계정 이름', '대시보드 주소', '시간대', '주요 주제', '주인 이야기 이름', '호칭·말투 규칙',
+  '화자 목록', '시청자', '분량 기준', '반복 금지 마무리 예시', '확인된 것만 쓰는 사실', '기존 영상 틀', '구체적으로 쓸 것',
+  '분야 안전 규칙', '잘된 후킹 방식', '영상 부르는 말', '레퍼런스 주소 형식', '플랫폼 참고', '대사 언어 규칙', '후킹 언어 규칙',
+  '평소 대비 확인법', '내 영상 출처 예시', '내 영상 출처 규칙', '리서처 카드 조건'];
+
 // 카드 대본 지시문이 매일 지시문과 같이 쓰는 칸
 const CARD_SHARED = ['계정 아이디', '계정 이름', '대시보드 주소', '모델', '생각 수준', '주요 주제', '주인 이야기 이름', '호칭·말투 규칙',
   '화자 목록', '분량 기준', '확인된 것만 쓰는 사실', '기존 영상 틀', '구체적으로 쓸 것', '분야 안전 규칙', '잘된 후킹 방식', '대사 언어 규칙'];
@@ -114,6 +122,21 @@ export function fill(template, answers) {
   return text.replace(/[ \t]+$/gm, '');
 }
 
+// 주제 기획 스킬 — 지시문 앞에 Aside 스킬 머리말을 붙여 SKILL.md 로 만든다
+const yamlStr = (s) => '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\s*\n\s*/g, ' ') + '"';
+export function fillTopic(template, answers) {
+  const problems = check(answers);
+  if (problems.length) throw new Error('답이 덜 찼다\n- ' + problems.join('\n- '));
+  const v = values(answers);
+  let text = template;
+  for (const [k, val] of Object.entries(v)) text = text.split(`[${k}]`).join(val);
+  const left = [...ASKED, ...DERIVED].filter((k) => text.includes(`[${k}]`));
+  if (left.length) throw new Error('채우지 못한 자리가 남았다: ' + left.join(', '));
+  const desc = `@${v['계정 아이디']}(${v['계정 이름']}) 주제 지정 ${v['영상 부르는 말']} 기획. 사용자가 영상 주제나 조건(시청자, 길이, 포맷, 꼭 넣을 것, 참고 링크 등)을 주고 기획이나 대본을 여러 개 뽑아 달라고 할 때 쓴다. 묻지 않고 기존 대본 구조를 참고해 서로 다른 각도의 기획 5개(개수를 말하면 그 수)를 완성 대본과 후킹 3안까지 써서 대화창에 보여 준다. 사용자가 고른 기획을 디벨롭하고, 올려 달라고 한 것만 콘텐츠 대시보드 대본기획 탭의 검토할 초안 맨 앞에 올린다.`;
+  const head = `---\nname: ${yamlStr(TOPIC_SKILL_NAME)}\ndescription: ${yamlStr(desc)}\n---\n\n`;
+  return head + text.replace(/[ \t]+$/gm, '');
+}
+
 // 카드 대본 루틴을 쓰는가 — 단계 이름을 적었을 때만
 export const wantsCard = (answers) => !blank(answers['카드 대본 단계 이름']);
 
@@ -149,6 +172,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     const text = fill(fs.readFileSync(path.join(KIT, 'prompts', '매일할일.md'), 'utf8'), answers);
     const card = wantsCard(answers) ? fillCard(fs.readFileSync(path.join(KIT, 'prompts', '카드대본.md'), 'utf8'), answers) : null;
+    const topic = fillTopic(fs.readFileSync(path.join(KIT, 'prompts', '주제기획.md'), 'utf8'), answers);
     if (process.argv.includes('--check')) { console.log('답이 다 찼다' + (card ? ' (카드 대본 루틴 포함)' : '')); process.exit(0); }
     const dir = path.join(KIT, 'routine'); fs.mkdirSync(dir, { recursive: true });
     const version = fs.readFileSync(path.join(KIT, 'VERSION'), 'utf8').trim();
@@ -156,5 +180,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     fs.writeFileSync(path.join(dir, '바탕_판.txt'), version + '\n');
     console.log(`채움: routine/매일할일_채움.md (바탕 판 ${version})`);
     if (card) { fs.writeFileSync(path.join(dir, '카드대본_채움.md'), card); console.log('채움: routine/카드대본_채움.md'); }
+    fs.mkdirSync(path.join(dir, '주제기획'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '주제기획', 'SKILL.md'), topic);
+    console.log('채움: routine/주제기획/SKILL.md (주제 기획 스킬)');
   } catch (e) { console.error(e.message); process.exit(1); }
 }

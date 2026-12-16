@@ -124,3 +124,10 @@ test('주제 기획: 이어지는 요청은 주제를 잇고, 원본은 인스�
   assert.ok(out.includes('사용자가 마음에 안 든다고 한 기획과 같은 각도도 뺀다'));
   assert.ok(!out.includes('인스타그램 키워드 검색과 유튜브(국내·해외)에서'));
 });
+
+test('새 기능·뉴스 이름만 주제로 오면 그 기능 자체를 소개하는 기획으로 쓴다(1.6.3)', () => {
+  const out = fillTopic(template, base());
+  assert.ok(out.includes('그 기능 자체를 소개하는 기획으로 쓴다'));
+  assert.ok(out.includes('"활용법", "써먹는 법", "실험"처럼 말했을 때만 쓴다'));
+  assert.ok(out.includes('누가 어디서 쓸 수 있는지(기기·요금제·지역)'));
+});

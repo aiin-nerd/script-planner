@@ -75,7 +75,7 @@ test('주제 기획: 대화창에 먼저 보여 주고, 고른 것만 검토할 
   assert.ok(out.includes('"id": "",'));
   assert.ok(!out.includes('-t1'), '옛 -t 번호 방식이 남았다');
   assert.ok(!out.includes('검토할 초안으로 올린다'), '바로 올리던 옛 문구가 남았다');
-  assert.ok(out.includes('**리서치는 사용자가 요청했을 때 한다**'));
+  assert.ok(out.includes('**넓은 리서치는 사용자가 요청했을 때 한다**'));
   assert.ok(out.includes('(내 결과: 세 개 끝내는 데 걸린 시간)'));
   assert.ok(!out.includes('그럴듯한 예시로 채우고, bodyMd 첫 줄에'), '도입부와 부딪히는 예시 표시 규칙이 남았다');
 });
@@ -94,4 +94,19 @@ test('주제 기획: 대화창에는 대본 → 기획의도 → 참고 자료 �
   assert.ok(out.includes('화면 표기는 대사를 이해하는 데 꼭 필요한 것'));
   assert.ok(out.includes('후킹 3안, 촬영 전 확인할 것, 한눈에 보기 표는 대화창에 쓰지 않는다'));
   assert.ok(out.includes('기획의도 아래 맨 끝에 **참고 자료**를 짧게 단다'));
+});
+
+test('주제 기획: 기획마다 터진 원본에 묶고, 후보를 넓게 뽑아 버림 메모로 거르고, 내 영상 활용은 터진 이유를 옮긴다', () => {
+  const out = fillTopic(template, base());
+  assert.ok(out.includes('**기획마다 이미 터진 원본 영상 하나에 묶어서**'));
+  assert.ok(out.includes('**원본이 모자라면 찾는다.**'));
+  assert.ok(out.includes('그래도 원본이 없는 각도는 쓰지 않는다'));
+  assert.ok(out.includes('## 4. 후보를 넓게 뽑고 걸러서 고르기'));
+  assert.ok(out.includes('**후보 10~15개를 먼저 뽑는다.**'));
+  assert.ok(out.includes('**버림·채택 메모로 거른다.**'));
+  assert.ok(out.includes('**5개를 억지로 채우지 않는다.**'));
+  assert.ok(out.includes('그 영상이 왜 터졌는지를 새 기획에 옮기라는 뜻으로 읽는다'));
+  assert.ok(out.includes('옛 영상을 아는 사람만 알아듣는 말'));
+  assert.ok(out.includes('`sources`의 첫 줄은 그 기획을 묶은 **원본**이다'));
+  assert.ok(!out.includes('## 4. 다섯 각도 정하기'));
 });

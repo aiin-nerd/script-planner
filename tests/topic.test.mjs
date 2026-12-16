@@ -99,7 +99,7 @@ test('주제 기획: 대화창에는 대본 → 기획의도 → 참고 자료 �
 test('주제 기획: 기획마다 터진 원본에 묶고, 후보를 넓게 뽑아 버림 메모로 거르고, 내 영상 활용은 터진 이유를 옮긴다', () => {
   const out = fillTopic(template, base());
   assert.ok(out.includes('**기획마다 이미 터진 원본 영상 하나에 묶어서**'));
-  assert.ok(out.includes('**원본이 모자라면 찾는다.**'));
+  assert.ok(out.includes('**원본이 모자라면 인스타그램에서 찾는다.**'));
   assert.ok(out.includes('그래도 원본이 없는 각도는 쓰지 않는다'));
   assert.ok(out.includes('## 4. 후보를 넓게 뽑고 걸러서 고르기'));
   assert.ok(out.includes('**후보 10~15개를 먼저 뽑는다.**'));
@@ -109,4 +109,18 @@ test('주제 기획: 기획마다 터진 원본에 묶고, 후보를 넓게 뽑�
   assert.ok(out.includes('옛 영상을 아는 사람만 알아듣는 말'));
   assert.ok(out.includes('`sources`의 첫 줄은 그 기획을 묶은 **원본**이다'));
   assert.ok(!out.includes('## 4. 다섯 각도 정하기'));
+});
+
+test('주제 기획: 이어지는 요청은 주제를 잇고, 원본은 인스타에서 평소 배율까지 재서 고른다', () => {
+  const out = fillTopic(template, base());
+  assert.ok(out.includes('**이어지는 요청은 앞의 주제를 그대로 잇는다.**'));
+  assert.ok(out.includes('내 영상 활용은 주제를 바꾸는 말이 아니라'));
+  assert.ok(out.includes('https://www.instagram.com/explore/search/keyword/?q=<낱말>'));
+  assert.ok(out.includes('https://www.instagram.com/<아이디>/reels/'));
+  assert.ok(out.includes('**평소의 3배가 안 되면 원본으로 쓰지 않는다.**'));
+  assert.ok(out.includes('원본 찾기는 인스타그램으로 충분하다. 유튜브·스레드·웹은 원본 찾기로 돌지 않는다.'));
+  assert.ok(out.includes('새 기능·뉴스 주제라도 요청이 없으면 5번의 인스타 원본 찾기까지만 한다.'));
+  assert.ok(out.includes('줘야 하는 권한, 따로 드는 비용을 확인한다'));
+  assert.ok(out.includes('사용자가 마음에 안 든다고 한 기획과 같은 각도도 뺀다'));
+  assert.ok(!out.includes('인스타그램 키워드 검색과 유튜브(국내·해외)에서'));
 });

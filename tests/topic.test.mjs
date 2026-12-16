@@ -135,7 +135,7 @@ test('새 기능·뉴스 이름만 주제로 오면 그 기능 자체를 소개�
 test('방향이 열려 있으면 세 가지까지 먼저 묻고, 이어지는 요청에선 다시 묻지 않는다(1.6.4)', () => {
   const out = fillTopic(template, base());
   assert.ok(out.includes('쓰기 전에 세 가지까지 먼저 묻는다'));
-  assert.ok(out.includes('1. 방향:') && out.includes('2. 시청자:') && out.includes('3. 내 재료:'));
+  assert.ok(out.includes('1. 어떤 영상으로 만들까요?') && out.includes('2. 누가 보면 좋겠어요?') && out.includes('3. 직접 써 볼 수 있어요?'));
   assert.ok(out.includes('이어지는 요청(다시 뽑기, 디벨롭, ○번 반영)에서는 다시 묻지 않는다'));
   assert.ok(!out.includes('그 밖에는 묻지 않는다'));
   assert.ok(out.split('\n---\n')[0].includes('세 가지까지 먼저 묻고'));

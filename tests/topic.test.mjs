@@ -137,6 +137,7 @@ test('방향이 열려 있으면 한 가지만 먼저 묻고, 이어지는 요�
   assert.ok(out.includes('쓰기 전에 한 가지만 먼저 묻는다'));
   assert.ok(out.includes('### Q. 어떤 방향으로 주제를 잡으면 좋을지 느낌을 구체적으로 말씀해 주세요!\n\n    최대한 그 방향으로 기획해 보겠습니다.'));
   assert.ok(out.includes('이어지는 요청(다시 뽑기, 디벨롭, ○번 반영)에서는 다시 묻지 않는다'));
+  assert.ok(out.includes('예시 답안') && out.includes('사용자가 그대로 골라 보내도 되는 말로'));
   assert.ok(!out.includes('그 밖에는 묻지 않는다') && !out.includes('2. 누가 보면 좋겠어요?'));
   assert.ok(out.split('\n---\n')[0].includes('어떤 방향으로 잡을지 한 가지만 먼저 묻고'));
 });

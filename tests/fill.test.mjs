@@ -170,8 +170,8 @@ test('채운 지시문의 출처 예시는 내 영상까지 메모를 한 줄로
   for (const platform of ['instagram', 'tiktok']) {
     const out = fill(template, { ...base(), '플랫폼': platform });
     const notes = out.split('\n').filter((l) => l.trim().startsWith('{"where":'));
-    assert.equal(notes.length, 2, platform);
-    for (const l of notes) { assert.ok(l.includes('참고한 점'), l); assert.ok(!l.includes('한 줄'), l); }
+    assert.equal(notes.length, 3, platform);
+    for (const l of notes) { assert.ok(/참고한 점|맞는 까닭/.test(l), l); assert.ok(!l.includes('한 줄'), l); }
   }
 });
 
@@ -206,4 +206,19 @@ test('다른 레퍼런스로 채우지 않고, 출처 자리에도 다른 종류
   assert.ok(out.includes('있는 만큼만 만든다') && out.includes('다른 레퍼런스로 채우지 않는다'));
   assert.ok(out.includes('"where": "리서처 레퍼런스"'));
   for (const old of ['유행 포맷|', '`trends.formats`', 'reelLibrary의 kind', '두루 살펴봐']) assert.ok(!out.includes(old), old);
+});
+
+// ── 라이브러리 대본 구조·주인 이야기 (1.5.0) ──
+test('라이브러리에서는 대본 구조만, 더 나을 때만 빌리고 없어도 멈추지 않는다', () => {
+  for (const platform of ['instagram', 'tiktok']) {
+    const out = fill(template, { ...base(), '플랫폼': platform });
+    for (const must of ["`kind`가 `structure`인 것만", '`analysis.대본구조`', '`reelAnalysis[sc].analysis.대본구조`', '어울리는상황', '분명히 나을 때만', '꼭 써야 하는 것이 아니다',
+      '소재로는 쓰지 않는다', '"where": "라이브러리(대본 구조)"', '첫 줄이 리서처 카드가 아니면']) assert.ok(out.includes(must), must);
+  }
+});
+
+test('주인 이야기는 들어맞으면 대사에 넣고, 안 맞으면 끼우지 않는다', () => {
+  const out = fill(template, { ...base(), '주인 이야기 이름': '내 이야기' });
+  assert.ok(out.includes('있는지 찾아보고, 있으면 기획의도에만 적지 말고 대사 한두 군데에 실제로 녹인다'));
+  assert.ok(out.includes('억지로 끼우지 않는다') && out.includes('이 소재에 들어맞는 사연·생각·숫자가 내 이야기에 있는지'));
 });

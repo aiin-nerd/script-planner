@@ -132,7 +132,7 @@ export function fillTopic(template, answers) {
   for (const [k, val] of Object.entries(v)) text = text.split(`[${k}]`).join(val);
   const left = [...ASKED, ...DERIVED].filter((k) => text.includes(`[${k}]`));
   if (left.length) throw new Error('채우지 못한 자리가 남았다: ' + left.join(', '));
-  const desc = `@${v['계정 아이디']}(${v['계정 이름']}) 주제 지정 ${v['영상 부르는 말']} 기획. 사용자가 영상 주제나 조건(시청자, 길이, 포맷, 꼭 넣을 것, 참고 링크 등)을 주고 기획이나 대본을 여러 개 뽑아 달라고 할 때 쓴다. 방향이 열려 있으면 어떤 영상으로·누가 볼지·직접 써 볼 수 있는지 세 가지까지 먼저 묻고, 기존 대본 구조를 참고해 서로 다른 각도의 기획 5개(개수를 말하면 그 수)를 완성 대본과 후킹 3안까지 써서 대화창에 보여 준다. 사용자가 고른 기획을 디벨롭하고, 올려 달라고 한 것만 콘텐츠 대시보드 대본기획 탭의 검토할 초안 맨 앞에 올린다.`;
+  const desc = `@${v['계정 아이디']}(${v['계정 이름']}) 주제 지정 ${v['영상 부르는 말']} 기획. 사용자가 영상 주제나 조건(시청자, 길이, 포맷, 꼭 넣을 것, 참고 링크 등)을 주고 기획이나 대본을 여러 개 뽑아 달라고 할 때 쓴다. 방향이 열려 있으면 어떤 방향으로 잡을지 한 가지만 먼저 묻고, 기존 대본 구조를 참고해 서로 다른 각도의 기획 5개(개수를 말하면 그 수)를 완성 대본과 후킹 3안까지 써서 대화창에 보여 준다. 사용자가 고른 기획을 디벨롭하고, 올려 달라고 한 것만 콘텐츠 대시보드 대본기획 탭의 검토할 초안 맨 앞에 올린다.`;
   const head = `---\nname: ${yamlStr(TOPIC_SKILL_NAME)}\ndescription: ${yamlStr(desc)}\n---\n\n`;
   return head + text.replace(/[ \t]+$/gm, '');
 }

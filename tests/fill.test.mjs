@@ -174,3 +174,36 @@ test('채운 지시문의 출처 예시는 내 영상까지 메모를 한 줄로
     for (const l of notes) { assert.ok(l.includes('참고한 점'), l); assert.ok(!l.includes('한 줄'), l); }
   }
 });
+
+// ── 소재는 리서처 카드에서만 (1.4.0) ──
+const poolOf = (platform, list) => {
+  const out = fill(template, { ...base(), '플랫폼': platform });
+  const code = /const pool = (list\.filter\(.+\));/.exec(out)?.[1];
+  assert.ok(code, '골라내는 식이 있다');
+  return new Function('list', `return ${code}`)(list).map((d) => d.id);
+};
+
+test('인스타그램: 리서처가 담은 카드만 남고 자동 수집·직접 추가·틱톡 키워드 수집은 빠진다', () => {
+  const ig = 'https://www.instagram.com/reel/abc/';
+  assert.deepEqual(poolOf('instagram', [
+    { id: 'kit', origin: 'keyword', note: '피드/Q1 · 기둥 · 8점', url: ig }, { id: 'tab', origin: 'reels_tab', note: null, url: ig },
+    { id: 'source', origin: 'source', note: null, url: ig, starred: true, views: 9e6 }, { id: 'manual', origin: 'manual', note: '피드에서 봄', url: ig },
+    { id: 'tiktok', origin: 'keyword', note: '빵', url: 'https://www.tiktok.com/@a/video/1' }, { id: 'none', url: ig },
+  ]), ['kit', 'tab']);
+});
+
+test('틱톡: 대시보드의 키워드 검색으로 담긴 카드는 메모 첫머리로 가려 뺀다', () => {
+  const url = 'https://www.tiktok.com/@a/video/1';
+  assert.deepEqual(poolOf('tiktok', [
+    { id: 'feed', origin: 'keyword', note: '피드/Q1 · 기둥', url }, { id: 'search', origin: 'keyword', note: '검색 · Q2 · 기둥', url },
+    { id: 'word', origin: 'keyword', note: '빵 만들기', url }, { id: 'word2', origin: 'keyword', note: '검색 잘되는 법', url },
+    { id: 'empty', origin: 'keyword', note: null, url }, { id: 'source', origin: 'source', note: null, url }, { id: 'manual', origin: 'manual', note: '피드/Q1', url },
+  ]), ['feed', 'search']);
+});
+
+test('다른 레퍼런스로 채우지 않고, 출처 자리에도 다른 종류가 남아 있지 않다', () => {
+  const out = fill(template, base());
+  assert.ok(out.includes('있는 만큼만 만든다') && out.includes('다른 레퍼런스로 채우지 않는다'));
+  assert.ok(out.includes('"where": "리서처 레퍼런스"'));
+  for (const old of ['유행 포맷|', '`trends.formats`', 'reelLibrary의 kind', '두루 살펴봐']) assert.ok(!out.includes(old), old);
+});

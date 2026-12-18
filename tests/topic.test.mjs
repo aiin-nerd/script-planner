@@ -151,11 +151,11 @@ test('기획의도는 네 칸(어떤 레퍼런스 영상인가·왜 터졌나·�
   }
 });
 
-test('기획의도는 칸마다 한 문장으로 짧게, 근거·중복·확인은 다른 칸에 쓰게 한다', () => {
+test('왜 터졌나는 2~3문장 구체적으로, 기획의도는 3~4문장, 근거·중복·확인은 다른 칸에 쓰게 한다', () => {
   for (const name of ['매일할일.md', '주제기획.md']) {
     const text = fs.readFileSync(new URL(`../prompts/${name}`, import.meta.url), 'utf8');
     const line = text.split('\n').find((l) => l.includes('"intent":'));
-    assert.ok(line.includes('칸마다 한 문장(공백 포함 80자 안쪽)'), name);
+    assert.ok(line.includes('왜 터졌나: 2~3문장') && line.includes('기획의도: 3~4문장') && line.includes('제목을 베끼거나'), name);
     assert.ok(line.includes('여기 쓰지 않고 sources·materials에 쓴다'), name);
   }
 });

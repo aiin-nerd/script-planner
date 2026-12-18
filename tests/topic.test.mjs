@@ -151,11 +151,10 @@ test('기획의도는 네 칸(레퍼런스·왜 터졌나·내 버전·기획의
   }
 });
 
-test('왜 터졌나·기획의도는 한 문단 줄글 65~100자, 근거·중복·확인은 다른 칸에 쓰게 한다', () => {
+test('왜 터졌나는 짧은 줄글 3~4줄, 기획의도는 3~5줄, 목록·카드 번호 없이', () => {
   for (const name of ['매일할일.md', '주제기획.md']) {
     const text = fs.readFileSync(new URL(`../prompts/${name}`, import.meta.url), 'utf8');
     const line = text.split('\n').find((l) => l.includes('"intent":'));
-    assert.ok(line.includes('왜 터졌나: 한 문단 줄글 65~100자') && line.includes('기획의도: 한 문단 줄글 65~100자') && line.includes('베끼거나'), name);
-    assert.ok(line.includes('여기 쓰지 않고 sources·materials에 쓴다'), name);
+    assert.ok(line.includes('짧은 줄글로(3~4줄)') && line.includes('기획의도: 3~5줄') && line.includes('카드 번호 없이'), name);
   }
 });

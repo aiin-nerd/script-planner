@@ -142,20 +142,20 @@ test('방향이 열려 있으면 한 가지만 먼저 묻고, 이어지는 요�
   assert.ok(out.split('\n---\n')[0].includes('어떤 방향으로 잡을지 한 가지만 먼저 묻고'));
 });
 
-test('기획의도는 네 칸(어떤 레퍼런스 영상인가·왜 터졌나·내 버전·기획의도)으로 쓰게 한다', () => {
+test('기획의도는 네 칸(레퍼런스·왜 터졌나·내 버전·기획의도)으로 쓰게 한다', () => {
   for (const name of ['매일할일.md', '주제기획.md']) {
     const text = fs.readFileSync(new URL(`../prompts/${name}`, import.meta.url), 'utf8');
-    for (const label of ['어떤 레퍼런스 영상인가:', '왜 터졌나:', '내 버전:', '기획의도:']) assert.ok(text.includes(label), `${name}: ${label}`);
+    for (const label of ['레퍼런스:', '왜 터졌나:', '내 버전:', '기획의도:']) assert.ok(text.includes(label), `${name}: ${label}`);
     assert.ok(!text.includes('기획의도 3~4줄'), `${name}: 예전 형식이 남아 있다`);
     assert.ok(!text.includes('칸마다 한 문장(공백 포함 80자'), `${name}: 너무 짧게 쓰던 규칙이 남아 있다`);
   }
 });
 
-test('왜 터졌나는 2~3문장 구체적으로, 기획의도는 3~4문장, 근거·중복·확인은 다른 칸에 쓰게 한다', () => {
+test('왜 터졌나·기획의도는 3~5문장, 근거·중복·확인은 다른 칸에 쓰게 한다', () => {
   for (const name of ['매일할일.md', '주제기획.md']) {
     const text = fs.readFileSync(new URL(`../prompts/${name}`, import.meta.url), 'utf8');
     const line = text.split('\n').find((l) => l.includes('"intent":'));
-    assert.ok(line.includes('왜 터졌나: 2~3문장') && line.includes('기획의도: 3~4문장') && line.includes('제목을 베끼거나'), name);
+    assert.ok(line.includes('왜 터졌나: 3~5문장') && line.includes('기획의도: 3~5문장') && line.includes('베끼거나'), name);
     assert.ok(line.includes('여기 쓰지 않고 sources·materials에 쓴다'), name);
   }
 });

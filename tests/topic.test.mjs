@@ -141,3 +141,11 @@ test('방향이 열려 있으면 한 가지만 먼저 묻고, 이어지는 요�
   assert.ok(!out.includes('그 밖에는 묻지 않는다') && !out.includes('2. 누가 보면 좋겠어요?'));
   assert.ok(out.split('\n---\n')[0].includes('어떤 방향으로 잡을지 한 가지만 먼저 묻고'));
 });
+
+test('기획의도는 세 칸(어떤 레퍼런스 영상인가·왜 터졌나·기획의도)으로 쓰게 한다', () => {
+  for (const name of ['매일할일.md', '주제기획.md']) {
+    const text = fs.readFileSync(new URL(`../prompts/${name}`, import.meta.url), 'utf8');
+    for (const label of ['어떤 레퍼런스 영상인가:', '왜 터졌나:', '기획의도:']) assert.ok(text.includes(label), `${name}: ${label}`);
+    assert.ok(!text.includes('기획의도 3~4줄'), `${name}: 예전 형식이 남아 있다`);
+  }
+});

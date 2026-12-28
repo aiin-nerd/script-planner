@@ -1,6 +1,7 @@
 # 이 PC 에만 남는 것 — 사용자의 답·설정·채운 지시문·기록
 config/account.json
 config/account.json.*
+config/storyboard/
 routine/
 logs/
 

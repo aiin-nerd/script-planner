@@ -8,7 +8,7 @@
 //   node tools/release.mjs          검사 → dev 올리기 → main 으로 넘기기
 //
 // 검사: 시험 전부 통과 · 키로 보이는 값 없음 · 섞이면 안 되는 이름 없음 · 커밋에 개인 메일 없음 ·
-//       이 PC 에만 남아야 하는 파일(답·채운 지시문)이 저장소에 없음 · VERSION 과 변경 기록·package.json 이 맞음.
+//       이 PC 에만 남아야 하는 파일(답·참고 사진·채운 지시문)이 저장소에 없음 · VERSION 과 변경 기록·package.json 이 맞음.
 // 이름 목록은 저장소에 두지 않는다. 환경 변수 KIT_FORBIDDEN 이 가리키는 파일(낱말을 공백·줄바꿈으로 구분)을 쓴다.
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAK = /(sk-ant-|eyJ[A-Za-z0-9_-]{10,}\.eyJ|AIza|ghp_|gho_|github_pat_|xox[bp]-|sb_secret_|sbp_)[A-Za-z0-9_\-]{12,}/;
 const OK_MAIL = /@users\.noreply\.github\.com$/;
-const LOCAL_ONLY = /^(config\/account\.json|routine\/|logs\/)/;
+const LOCAL_ONLY = /^(config\/account\.json|config\/storyboard\/|routine\/|logs\/)/;
 const stop = (m) => { console.error('멈춤: ' + m); process.exit(1); };
 const git = (...a) => { try { return execFileSync('git', a, { cwd: KIT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim(); } catch (e) { stop(`git ${a.join(' ')} 실패\n${String(e.stderr || e.message).trim()}`); } };
 const expand = (p) => (p.startsWith('~') ? path.join(os.homedir(), p.slice(1)) : p);

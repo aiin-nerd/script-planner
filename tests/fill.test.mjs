@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import { fill, check, ASKED, DERIVED, fillCard, checkCard, wantsCard, CARD_ASKED, CARD_DERIVED } from '../scripts/fill.mjs';
+import { fill, check, ASKED, DERIVED, fillCard, checkCard, wantsCard, CARD_ASKED, CARD_DERIVED, CARD_STYLE } from '../scripts/fill.mjs';
 import { spawnSync } from 'node:child_process';
 
 const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -35,7 +35,6 @@ test('인스타그램 답으로 채우면 채울 자리가 남지 않고 주소�
   assert.ok(out.includes('"url": "https://www.instagram.com/sample.shop/reel/<shortcode>/"'));
   assert.ok(out.includes('같은 계정 레퍼런스들의 조회수 중앙값'));
   assert.ok(!out.includes('tiktok.com'));
-  assert.ok(out.includes('  1. 훅: 오늘 구운 빵 한 장면\n  2. 마무리: 맺음말'));
 });
 
 test('틱톡·외국어 답이면 틱톡 주소와 번역 병기 규칙이 들어간다', () => {
@@ -59,7 +58,7 @@ test('같은 날 다시 돌 때 번호를 이어 쓰고, 레퍼런스 수집은 
 test('대본 형식에 쓰는 대괄호(구간 이름·올릴 목록)는 그대로 남는다', () => {
   const out = fill(template, base());
   assert.ok(out.includes('`**[이름]**`'));
-  assert.ok(out.includes('items:[5개]'));
+  assert.ok(out.includes('items:[만든 것]'));
 });
 
 test('설명글이 그대로거나 빈 답은 무엇이 비었는지 알려 주고 멈춘다', () => {
@@ -129,15 +128,16 @@ test('도우미의 자체 시험이 통과한다 (파이썬이 있는 PC 에서�
 test('답에 섞인 마크다운 제목·굵게 기호는 지시문에 넣을 때 걷어 내고, 적어 둔 답은 그대로 둔다', () => {
   const answers = { ...cardBase(), '주요 주제': '## 동네 빵집의 하루\n**빵 만드는 과정**', '기존 영상 틀': '  1. **훅**: 오늘 구운 빵\n  * 마무리: 맺음말', '잘된 후킹 방식': '*결과* 먼저 #빵스타그램 2**3' };
   const before = structuredClone(answers);
-  for (const out of [fill(template, answers), fillCard(cardTemplate, answers, { kitDir: '/kit', python: 'python3' })]) {
+  const card = fillCard(cardTemplate, answers, { kitDir: '/kit', python: 'python3' });
+  for (const out of [fill(template, answers), card]) {
     assert.ok(out.includes('동네 빵집의 하루\n빵 만드는 과정'));
     assert.ok(!out.includes('## 동네 빵집') && !out.includes('**빵 만드는'));
-    assert.ok(out.includes('  1. 훅: 오늘 구운 빵\n  - 마무리: 맺음말'), '줄 앞 들여쓰기는 남는다');
-    assert.ok(out.includes('결과 먼저 #빵스타그램 2**3'), '해시태그와 셈은 그대로다');
     assert.ok(out.includes('`사장:`·`자막:`') && out.includes('`**[이름]**`'), '형식을 가리키는 기호는 그대로다');
   }
+  assert.ok(card.includes('  1. 훅: 오늘 구운 빵\n  - 마무리: 맺음말'), '줄 앞 들여쓰기는 남는다');
+  assert.ok(card.includes('결과 먼저 #빵스타그램 2**3'), '해시태그와 셈은 그대로다');
   assert.deepEqual(answers, before);
-  const code = fill(template, { ...base(), '구체적으로 쓸 것': '구간 이름은 `**[훅]**` 꼴로 쓴다.', '계정 아이디': '__my_id__' });
+  const code = fillCard(cardTemplate, { ...cardBase(), '구체적으로 쓸 것': '구간 이름은 `**[훅]**` 꼴로 쓴다.', '계정 아이디': '__my_id__' });
   assert.ok(code.includes('구간 이름은 `**[훅]**` 꼴로 쓴다.') && code.includes('@__my_id__(샘플 가게)'));
 });
 
@@ -171,7 +171,7 @@ test('채운 지시문의 출처 예시는 내 영상까지 메모를 한 줄로
     const out = fill(template, { ...base(), '플랫폼': platform });
     const notes = out.split('\n').filter((l) => l.trim().startsWith('{"where":'));
     assert.equal(notes.length, 3, platform);
-    for (const l of notes) { assert.ok(/참고한 점|맞는 까닭/.test(l), l); assert.ok(!l.includes('한 줄'), l); }
+    for (const l of notes) { assert.ok(/참고한 점|맞는 까닭|살린 곳/.test(l), l); assert.ok(!l.includes('한 줄'), l); }
   }
 });
 
@@ -212,13 +212,28 @@ test('다른 레퍼런스로 채우지 않고, 출처 자리에도 다른 종류
 test('라이브러리에서는 대본 구조만, 더 나을 때만 빌리고 없어도 멈추지 않는다', () => {
   for (const platform of ['instagram', 'tiktok']) {
     const out = fill(template, { ...base(), '플랫폼': platform });
-    for (const must of ["`kind`가 `structure`인 것만", '`analysis.대본구조`', '`reelAnalysis[sc].analysis.대본구조`', '어울리는상황', '분명히 나을 때만', '꼭 써야 하는 것이 아니다',
-      '소재로는 쓰지 않는다', '"where": "라이브러리(대본 구조)"', '첫 줄이 리서처 카드가 아니면']) assert.ok(out.includes(must), must);
+    for (const must of ["`kind`가 `structure`인 것만", '`analysis.대본구조`', '`reelAnalysis[sc].analysis.대본구조`', '분명히 나을 때만', '없으면 그냥 넘어간다',
+      '그 영상의 소재와 대사는 가져오지 않는다', '"where": "라이브러리(대본 구조)"', '첫 줄이 리서처 카드가 아니면']) assert.ok(out.includes(must), must);
   }
 });
 
 test('주인 이야기는 들어맞으면 대사에 넣고, 안 맞으면 끼우지 않는다', () => {
   const out = fill(template, { ...base(), '주인 이야기 이름': '내 이야기' });
-  assert.ok(out.includes('있는지 찾아보고, 있으면 기획의도에만 적지 말고 대사 한두 군데에 실제로 녹인다'));
-  assert.ok(out.includes('억지로 끼우지 않는다') && out.includes('이 소재에 들어맞는 사연·생각·숫자가 내 이야기에 있는지'));
+  assert.ok(out.includes('내 이야기는 들어맞을 때 대사에 녹인다') && out.includes('안 맞으면 억지로 끼우지 않는다'));
+});
+
+// ── 틀에 끼우는 규칙을 뺐다 (1.16.0) ──
+test('매일 지시문은 방법을 모델에 맡기고, 끼워 맞추게 하던 규칙을 다시 늘리지 않는다', () => {
+  const out = fill(template, base());
+  for (const must of ['네가 판단한다', '개수를 채우려고 덜 좋은 것을 넣지 않는다', '터진 포인트를 살린다', '후킹이 억지스러우면 그 대본은 내지 않는다', '어디가 실제고 어디가 예시인지']) assert.ok(out.includes(must), must);
+  for (const old of ['구간 6~8개', '대사 2~4줄', '꺾임', '2번까지만', '2개까지만']) assert.ok(!out.includes(old), old);
+  assert.ok(template.length < 6500, `지시문이 다시 길어졌다(${template.length}자)`);
+});
+
+test('이제 쓰지 않는 답은 묻지 않고, 카드 대본 루틴을 쓸 때만 그 답을 본다', () => {
+  const few = base(); for (const k of [...CARD_STYLE, '반복 금지 마무리 예시']) delete few[k];
+  assert.deepEqual(check(few), []);
+  assert.ok(!fill(template, few).includes('undefined'));
+  const card = cardBase(); delete card['기존 영상 틀'];
+  assert.ok(checkCard(card).some((m) => m.startsWith('기존 영상 틀')));
 });

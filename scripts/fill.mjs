@@ -15,14 +15,15 @@ const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 // 사용자가 답하는 칸
 export const ASKED = ['계정 아이디', '계정 이름', '대시보드 주소', '실행 시각', '시간대', '모델', '생각 수준', '주요 주제',
-  '주인 이야기 이름', '호칭·말투 규칙', '화자 목록', '시청자', '분량 기준', '반복 금지 마무리 예시', '확인된 것만 쓰는 사실',
-  '기존 영상 틀', '구체적으로 쓸 것', '분야 안전 규칙', '잘된 후킹 방식'];
+  '주인 이야기 이름', '호칭·말투 규칙', '화자 목록', '시청자', '분량 기준', '확인된 것만 쓰는 사실', '분야 안전 규칙'];
 // 답에서 만들어 내는 칸
 export const DERIVED = ['영상 부르는 말', '레퍼런스 주소 형식', '플랫폼 참고', '대사 언어 규칙', '후킹 언어 규칙',
   '평소 대비 확인법', '내 영상 출처 예시', '내 영상 출처 규칙', '리서처 카드 조건'];
 
 // 카드 대본 루틴(골라 쓰는 것)의 칸 — 단계 이름을 적었을 때만 본다
-export const CARD_ASKED = ['카드 대본 단계 이름', '카드 확인 주기'];
+// 기존 영상 틀·구체적으로 쓸 것·잘된 후킹 방식은 1.16.0 부터 매일 지시문이 쓰지 않아 카드 대본에만 남았다
+export const CARD_STYLE = ['기존 영상 틀', '구체적으로 쓸 것', '잘된 후킹 방식'];
+export const CARD_ASKED = ['카드 대본 단계 이름', '카드 확인 주기', ...CARD_STYLE];
 export const CARD_DERIVED = ['카드 후킹 언어 규칙', '키트 폴더', '파이썬 명령'];
 // 주제 기획 스킬(골라 쓰는 것)이 쓰는 칸 — 매일 지시문과 같은 답만 쓴다
 export const TOPIC_SKILL_NAME = 'topic-script-plans';
@@ -64,7 +65,7 @@ const blank = (v) => typeof v !== 'string' || !v.trim() || /^\[.*\]$/s.test(v.tr
 
 // 채널 정체성 글을 보고 쓰는 답에는 마크다운 기호(##, **)가 따라올 수 있다. 지시문에 넣을 때만 걷어 낸다(account.json 은 그대로).
 // ` ` 안은 대본 형식을 가리키는 글이라 두고, 해시태그·셈(2**3)도 둔다.
-const FROM_BRIEF = ['주요 주제', '호칭·말투 규칙', '화자 목록', '시청자', '반복 금지 마무리 예시', '확인된 것만 쓰는 사실',
+const FROM_BRIEF = ['주요 주제', '호칭·말투 규칙', '화자 목록', '시청자', '확인된 것만 쓰는 사실',
   '기존 영상 틀', '구체적으로 쓸 것', '분야 안전 규칙', '잘된 후킹 방식'];
 const unmark = (s) => s
   .replace(/^ {0,3}(?:#{1,6}[ \t]+|#{2,6}(?=[^#\s]))/gm, '')
@@ -94,7 +95,7 @@ export function values(answers) {
   const both = answers['번역 병기'] === true;
   const out = {};
   // 여러 줄 답(기존 영상 틀)은 줄 앞 들여쓰기를 살린다
-  for (const k of ASKED) out[k] = k === '기존 영상 틀' ? String(answers[k]).replace(/^\n+|\s+$/g, '') : String(answers[k]).trim();
+  for (const k of [...ASKED, ...CARD_STYLE]) out[k] = k === '기존 영상 틀' ? String(answers[k] ?? '').replace(/^\n+|\s+$/g, '') : String(answers[k] ?? '').trim();
   for (const k of FROM_BRIEF) out[k] = unmark(out[k]);
   out['영상 부르는 말'] = p.word;
   out['레퍼런스 주소 형식'] = p.ref();
@@ -152,7 +153,7 @@ export function fillCard(template, answers, env = {}) {
   const problems = checkCard(answers);
   if (problems.length) throw new Error('답이 덜 찼다\n- ' + problems.join('\n- '));
   const v = values(answers);
-  for (const k of CARD_ASKED) v[k] = String(answers[k]).trim();
+  for (const k of CARD_ASKED) if (!CARD_STYLE.includes(k)) v[k] = String(answers[k]).trim(); // 틀·후킹 답은 values() 가 이미 다듬었다
   v['카드 후킹 언어 규칙'] = answers['번역 병기'] === true ? `후킹은 \`${String(answers['대사 언어']).trim()} 대사 / 한국어 번역\` 꼴로 한 줄에 쓴다.` : '';
   v['키트 폴더'] = String(env.kitDir || KIT).replace(/\\/g, '/');
   v['파이썬 명령'] = blank(answers['파이썬 명령']) ? (env.python || (process.platform === 'win32' ? 'python' : 'python3')) : String(answers['파이썬 명령']).trim();

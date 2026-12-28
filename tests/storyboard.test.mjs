@@ -20,23 +20,26 @@ const base = () => ({
 });
 
 // ── 켜고 끄기 ──
-test('촬영 콘티는 기본이 꺼짐이고, 꺼져 있으면 지시문에 흔적도 빈 줄도 남지 않는다', () => {
-  assert.equal(JSON.parse(read('config', 'account.example.json'))['촬영 콘티 개수'], 0);
-  for (const answers of [base(), { ...base(), '촬영 콘티 개수': 0 }]) {
+test('개수를 0 으로 적으면 지시문에 흔적도 빈 줄도 남지 않는다', () => {
+  assert.equal(JSON.parse(read('config', 'account.example.json'))['촬영 콘티 개수'], 1);
+  const none = { ...base(), '촬영 콘티 개수': 0 };
+  for (const answers of [none]) {
     assert.deepEqual(check(answers), [], '예전 답 파일(칸 없음)도 그대로 채워진다');
     const out = fill(daily, answers);
     assert.ok(!out.includes('촬영 콘티:') && !out.includes('촬영콘티.md') && !out.includes('[촬영 콘티 순서]'));
     assert.match(out, /\n- 올린 뒤 [^\n]+확인한다\.\n\n## 대시보드에 소식 남기기\n/);
   }
   // 윈도우에서 받은 줄바꿈(CRLF)이어도 빈 줄이 남지 않는다
-  assert.match(fill(daily.replace(/\n/g, '\r\n'), base()).replace(/\r\n/g, '\n'), /\n- 올린 뒤 [^\n]+확인한다\.\n\n## 대시보드에 소식 남기기\n/);
+  assert.match(fill(daily.replace(/\n/g, '\r\n'), none).replace(/\r\n/g, '\n'), /\n- 올린 뒤 [^\n]+확인한다\.\n\n## 대시보드에 소식 남기기\n/);
 });
 
-test('켜면 기획을 다 올린 뒤에 정한 개수만큼 붙이게 하고, 이 PC 의 폴더가 들어간다', () => {
+test('GPT 가 연결된 대시보드에서만, 기획을 다 올린 뒤에 정한 개수만큼 붙이게 하고, 이 PC 의 폴더가 들어간다', () => {
   const env = { kitDir: 'C:\\Users\\me\\script-planner' };
   const two = fill(daily, { ...base(), '촬영 콘티 개수': 2 }, env), all = fill(daily, { ...base(), '촬영 콘티 개수': 5 }, env);
   assert.ok(two.includes('올린 기획 중 먼저 찍으면 좋을 2개에') && all.includes('올린 기획 모두에'));
+  assert.ok(fill(daily, base(), env).includes('먼저 찍으면 좋을 1개에'), '칸이 없으면 하루 1개');
   for (const out of [two, all]) {
+    assert.ok(out.includes('`health.env.OPENAI_API_KEY`가 `true`일 때만 하고, 아니면 말없이 건너뛴다'));
     assert.ok(out.includes('`C:/Users/me/script-planner/prompts/촬영콘티.md`'));
     const at = ["type:'scriptPlans', items:", '\n- 올린 뒤 `/api/state`를 다시 읽어', '\n- 촬영 콘티: 기획을 다 올리고 확인한 뒤에', '\n## 대시보드에 소식 남기기'].map((k) => out.indexOf(k));
     assert.ok(at.every((v, i) => v > 0 && (i === 0 || v > at[i - 1])), '올리기 → 확인 → 콘티 → 소식 순서');
@@ -48,9 +51,9 @@ test('개수는 0~5 숫자만 받는다', () => {
   for (const ok of [0, 1, 5]) assert.deepEqual(check({ ...base(), '촬영 콘티 개수': ok }), []);
 });
 
-test('주제 기획 스킬에는 콘티를 켠 사용자에게만 끝에 한 줄이 붙는다', () => {
+test('주제 기획 스킬에는 끝에 한 줄이 붙고, 개수가 0 이면 없다', () => {
   const env = { kitDir: '/Users/me/script-planner' };
-  const off = fillTopic(topic, base(), env), on = fillTopic(topic, { ...base(), '촬영 콘티 개수': 1 }, env);
+  const off = fillTopic(topic, { ...base(), '촬영 콘티 개수': 0 }, env), on = fillTopic(topic, { ...base(), '촬영 콘티 개수': 1 }, env);
   assert.ok(!off.includes('촬영콘티.md') && !topic.includes('촬영콘티.md'));
   assert.equal(on, off + '\n## 촬영 콘티\n사용자가 콘티도 붙여 달라고 하면, 올린 뒤에 `/Users/me/script-planner/prompts/촬영콘티.md`를 읽고 그대로 한다.\n');
 });
@@ -63,11 +66,23 @@ test('콘티 순서: 대본은 고치지 않고, 원본 캡처·다른 사람 �
   assert.ok(new Function('return ' + rule)().test('config/storyboard/face-front.jpg'), '내보내기 검사도 참고 사진을 막는다');
 });
 
-test('콘티 순서의 코드 두 토막은 문법이 맞고, 읽어 온 기획을 통째로 되돌려 보낸다', async () => {
+test('콘티 순서의 코드 세 토막은 문법이 맞고, 읽어 온 기획을 통째로 되돌려 보낸다', async () => {
   const blocks = [...guide.matchAll(/```js\n([\s\S]*?)```/g)].map((m) => m[1]);
-  assert.equal(blocks.length, 2);
-  assert.ok(blocks[0].includes('scripts/storyboard_compose.js') && blocks[0].includes('r.images[0].data'));
-  new AsyncFunction('fs', 'page', 'results', blocks[0]);
+  assert.equal(blocks.length, 3);
+  // 그림 부르기: 참고 사진을 줄여 싣고, 세 장을 순서대로 받고, 실패하면 대시보드가 준 까닭으로 멈춘다
+  const asked = [];
+  const run = (reply) => {
+    const pg = { evaluate: (fn, arg) => new Function('fetch', 'Image', 'document', `return (${fn})`)(async (url, init) => { const b = JSON.parse(init.body); asked.push(b); return reply(b); },
+      class { naturalWidth = 4000; naturalHeight = 2000; set src(v) { queueMicrotask(() => this.onload()); } },
+      { createElement: () => { const c = { getContext: () => ({ drawImage() {} }), toDataURL: () => `small:${c.width}x${c.height}` }; return c; } })(arg) };
+    const code = blocks[0].replace('const photos = [];', "const photos = ['a.png', 'b.jpg'];") + '\nreturn images;';
+    return new AsyncFunction('fs', 'page', 'prompts', code)({ readFile: async () => Buffer.from('x') }, pg, ['p1', 'p2', 'p3']);
+  };
+  assert.deepEqual(await run((b) => ({ ok: true, json: async () => ({ dataUrl: 'pic-' + b.prompt }) })), ['pic-p1', 'pic-p2', 'pic-p3']);
+  assert.deepEqual(asked[0], { type: 'storyboardPicture', prompt: 'p1', refs: ['small:1024x512', 'small:1024x512'] });
+  await assert.rejects(run(() => ({ ok: false, status: 400, json: async () => ({ error: 'GPT 잔액이 모자라요' }) })), /잔액이 모자라요/);
+  assert.ok(blocks[1].includes('scripts/storyboard_compose.js') && !guide.includes('imagegen'));
+  new AsyncFunction('fs', 'page', 'images', blocks[1]);
   // 흉내 대시보드: 사용자가 고친 글과 다른 칸이 하나도 빠지지 않고 돌아가는가
   const plan = { id: 'p1', date: '2026-01-05', title: '제목', bodyMd: '대본', hooks: [{ line: '첫 대사' }], my: { doc: '<p>고친 글</p>' }, memo: '좋아요', status: 'adopted', storyboard: null };
   const sent = [], db = structuredClone(plan);
@@ -80,7 +95,7 @@ test('콘티 순서의 코드 두 토막은 문법이 맞고, 읽어 온 기획�
     return { ok: true, json: async () => ({ ok: true }) };
   };
   const page = { evaluate: (fn, arg) => new Function('fetch', `return (${fn})`)(fakeFetch)(arg) };
-  const out = await new AsyncFunction('page', 'dataUrl', 'return ' + blocks[1].trim().replace('<기획 id>', 'p1'))(page, 'data:image/jpeg;base64,AA');
+  const out = await new AsyncFunction('page', 'dataUrl', 'return ' + blocks[2].trim().replace('<기획 id>', 'p1'))(page, 'data:image/jpeg;base64,AA');
   assert.deepEqual(sent, ['scriptPlanImage', 'scriptPlans']);
   assert.equal(out.image, 'thumbs/sp_new.jpg');
 });

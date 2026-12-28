@@ -3,7 +3,7 @@
 // routine/매일할일_채움.md 를 만든다. Node 표준 기능만 쓴다.
 // 답에 "카드 대본 단계 이름"이 있으면 prompts/카드대본.md 도 채워 routine/카드대본_채움.md 를 만든다(카드 대본 루틴은 골라 쓰는 것).
 // prompts/주제기획.md 는 늘 채워 routine/주제기획/SKILL.md 를 만든다(주제 기획 스킬 — 깔지는 골라서. 새로 답할 칸 없음).
-// 답에 "촬영 콘티 개수"가 1 이상이면 매일 지시문에 콘티 붙이는 순서가 들어간다(만드는 법은 prompts/촬영콘티.md).
+// 매일 지시문에는 콘티 붙이는 순서가 들어가고, 대시보드에 GPT 가 연결됐을 때만 돈다(만드는 법은 prompts/촬영콘티.md). "촬영 콘티 개수"를 0 으로 적으면 아예 뺀다.
 //
 //   node scripts/fill.mjs            채워서 routine/ 에 쓴다
 //   node scripts/fill.mjs --check    쓰지 않고 답이 다 찼는지만 본다
@@ -88,14 +88,15 @@ export function check(answers) {
   if (blank(answers['대사 언어'])) problems.push('대사 언어: 비어 있다');
   if (answers['번역 병기'] === true && /^한국어$/.test(String(answers['대사 언어']).trim())) problems.push('번역 병기: 대사 언어가 한국어면 false 로 둔다');
   const n = answers['촬영 콘티 개수'];
-  if (n !== undefined && !(Number.isInteger(n) && n >= 0 && n <= 5)) problems.push('촬영 콘티 개수: 0(안 만듦)부터 5(모두)까지의 숫자');
+  if (n !== undefined && !(Number.isInteger(n) && n >= 0 && n <= 5)) problems.push('촬영 콘티 개수: 0(GPT 를 연결해도 안 만듦)부터 5(모두)까지의 숫자');
   return problems;
 }
 
 const kitDir = (env) => String(env?.kitDir || KIT).replace(/\\/g, '/');
-// 촬영 콘티(골라 쓰는 것) — 칸이 없거나 0 이면 지시문에 아무것도 넣지 않는다
+// 촬영 콘티 — GPT 를 연결한 대시보드에서만 돈다(1.19.0). 칸이 없으면 하루 1개, 0 이면 지시문에 아무것도 넣지 않는다
+const storyboards = (answers) => answers['촬영 콘티 개수'] ?? 1;
 const storyboardStep = (n, dir) => (n
-  ? `- 촬영 콘티: 기획을 다 올리고 확인한 뒤에 한다. 올린 기획 ${n >= 5 ? '모두' : `중 먼저 찍으면 좋을 ${n}개`}에 \`${dir}/prompts/촬영콘티.md\` 를 읽고 그대로 콘티를 붙인다. 못 만든 것은 콘티 없이 두고 까닭을 보고에 한 줄 적는다.`
+  ? `- 촬영 콘티: 기획을 다 올리고 확인한 뒤에 한다. \`/api/state\`의 \`health.env.OPENAI_API_KEY\`가 \`true\`일 때만 하고, 아니면 말없이 건너뛴다. 올린 기획 ${n >= 5 ? '모두' : `중 먼저 찍으면 좋을 ${n}개`}에 \`${dir}/prompts/촬영콘티.md\` 를 읽고 그대로 콘티를 붙인다. 못 만든 것은 콘티 없이 두고 까닭을 보고에 한 줄 적는다.`
   : '');
 
 export function values(answers, env = {}) {
@@ -113,7 +114,7 @@ export function values(answers, env = {}) {
   out['내 영상 출처 예시'] = p.mineSource(out['계정 아이디'], out['주인 이야기 이름']);
   out['내 영상 출처 규칙'] = p.mineRule();
   out['리서처 카드 조건'] = p.pool;
-  out['촬영 콘티 순서'] = storyboardStep(answers['촬영 콘티 개수'], kitDir(env));
+  out['촬영 콘티 순서'] = storyboardStep(storyboards(answers), kitDir(env));
   out['대사 언어 규칙'] = both
     ? `대사와 자막은 실제 영상에서 말할 ${lang}로 쓰고, 대사·자막 줄마다 바로 아랫줄에 \`→ \`로 시작하는 한국어 번역을 붙인다. 문장은 내 영상 대본처럼 짧고 쉬운 구어체로, 번역은 낱말을 옮기지 말고 뜻이 통하게 쓴다.`
     : `대사와 자막은 ${lang}로 쓴다.`;
@@ -144,8 +145,8 @@ export function fillTopic(template, answers, env = {}) {
   if (left.length) throw new Error('채우지 못한 자리가 남았다: ' + left.join(', '));
   const desc = `@${v['계정 아이디']}(${v['계정 이름']}) 주제 지정 ${v['영상 부르는 말']} 기획. 사용자가 영상 주제나 참고 영상 링크, 조건(시청자, 길이, 포맷, 꼭 넣을 것 등)을 주고 기획이나 대본을 뽑아 달라고 할 때, 또는 주제 없이 "대본 쓰자", "기획 뽑아 줘"라고만 할 때 쓴다. 주제가 없으면 주제만 묻는다. 사용자의 의도와 주제에 맞는 완성 대본 3~5개(개수를 말하면 그 수)를 터진 영상을 참고해 바로 보여 준다. 걸리는 시간과 진행 상황을 중간중간 알린다. 고칠 곳을 고치고, 올려 달라고 한 것만 콘텐츠 대시보드 대본기획 탭의 검토할 초안 맨 앞에 올린다.`;
   const head = `---\nname: ${yamlStr(TOPIC_SKILL_NAME)}\ndescription: ${yamlStr(desc)}\n---\n\n`;
-  // 콘티를 켠 사용자에게만 — 지시문은 늘리지 않고 끝에 한 줄만 붙인다
-  const story = answers['촬영 콘티 개수'] ? `\n## 촬영 콘티\n사용자가 콘티도 붙여 달라고 하면, 올린 뒤에 \`${kitDir(env)}/prompts/촬영콘티.md\`를 읽고 그대로 한다.\n` : '';
+  // 지시문은 늘리지 않고 끝에 한 줄만 붙인다
+  const story = storyboards(answers) ? `\n## 촬영 콘티\n사용자가 콘티도 붙여 달라고 하면, 올린 뒤에 \`${kitDir(env)}/prompts/촬영콘티.md\`를 읽고 그대로 한다.\n` : '';
   return head + text.replace(/[ \t]+$/gm, '').trimEnd() + '\n' + story;
 }
 

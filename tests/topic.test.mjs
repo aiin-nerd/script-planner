@@ -95,8 +95,8 @@ test('주제 기획: 단계와 걸리는 시간을 먼저 알리고, 완성 대�
 
 test('주제 기획: 의도가 먼저이고 터진 영상은 재료이며, 지어내지 않는다', () => {
   const out = fillTopic(template, base());
-  assert.ok(out.includes('**의도가 먼저다.**') && out.includes('**터진 영상은 재료다.**'));
-  assert.ok(out.includes('문장을 그대로 베끼거나 그 사람만의 사실을 옮기지 않고, 어디서 가져왔는지 남긴다'));
+  assert.ok(out.includes('**의도가 먼저다.**') && out.includes('**터진 포인트를 살린다. 못 살리면 그 영상은 쓰지 않는다.**') && out.includes('**후킹이 억지스러우면 그 대본은 내지 않는다.**'));
+  assert.ok(out.includes('후킹은 새로 짓지 않고') && out.includes('문장을 통째로 베끼거나 그 사람만의 사실을 옮기지 않고, 어디서 가져왔는지 남긴다'));
   assert.ok(out.includes('없는 경험·결과·숫자·고객 사례를 지어내지 않는다'));
   for (const m of ['로그인한 뒤 **계속**이라고', '**그냥 찾아 줘**라고', '**△△**로 넓혀서']) assert.ok(out.includes(m), m);
 });

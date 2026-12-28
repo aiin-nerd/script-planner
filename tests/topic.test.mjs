@@ -81,24 +81,36 @@ test('주제 기획: 묻는 것은 주제 하나이고, 예시는 그 계정에 
   assert.ok(out.split('\n---\n')[0].includes('주제가 없으면 주제만 묻는다'));
 });
 
-test('주제 기획: 단계와 걸리는 시간을 먼저 알리고, 완성 대본 3~5개를 바로 보여 주고, 올리라고 한 것만 올린다', () => {
+test('주제 기획: 단계와 걸리는 시간을 먼저 알리고, 서로 다른 영상을 바탕으로 한 대본 5개를 바로 보여 주고, 올리라고 한 것만 올린다', () => {
   const out = fillTopic(template, base());
   for (const n of [1, 2, 3]) assert.ok(out.includes(`**[${n}/3] `), `${n}단계 안내가 없다`);
-  assert.ok(out.includes('도구를 쓰기 전에 먼저 알린다') && out.includes('보통 10~20분 걸려요'));
-  assert.ok(out.includes('더 묻거나 고르게 하지 않고 완성 대본까지 바로 간다') && out.includes('서로 다른 버전 3~5개를 완성 대본으로 보여 준다'));
+  assert.ok(out.includes('도구를 쓰기 전에 걸리는 시간부터 알리고') && out.includes('보통 15~20분 걸려요'));
+  assert.ok(out.includes('더 묻거나 고르게 하지 않고 완성 대본까지 바로 간다') && out.includes('바탕 영상이 모두 다른 완성 대본 5개를 보여 준다'));
   assert.ok(!out.includes('몇 번으로 쓸까요') && !out.includes('하나 골라 주세요'));
   assert.ok(out.includes('**고칠 곳을 말해 주세요. 마음에 드는 것은 "1번 올려 줘"라고 해 주세요.**'));
   assert.ok(out.includes('올리라고 하기 전에는 대시보드에 아무것도 쓰지 않는다'));
-  const order = ['### 대본', '**다른 첫 문장**', '**찍기 전에 채울 것**', '### 기획의도', '**참고 자료**'].map((k) => out.indexOf(k));
+  const order = ['**바탕** ·', '**왜 터졌나** ·', '**가져온 것** ·', '**찍기 전에 챙길 것**', '**새로 넣은 사실의 근거**'].map((k) => out.indexOf(k));
   assert.ok(order.every((v, i) => v > 0 && (i === 0 || v > order[i - 1])));
 });
 
 test('주제 기획: 터진 영상과 후킹에서 출발하고, 지어내지 않는다', () => {
   const out = fillTopic(template, base());
-  assert.ok(out.includes('**터진 영상에서 출발한다.**') && out.includes('사용자가 준 영상이 있으면 그것이 바탕이고'));
+  assert.ok(out.includes('**터진 영상에서 출발한다.**') && out.includes('대본 하나에 바탕 영상 하나다'));
   assert.ok(out.includes('**첫 문장은 지어내지 않고 터진 영상에서 가져온다.**') && out.includes('주제가 달라도 된다'));
   assert.ok(out.includes('없는 경험·결과·숫자·고객 사례를 지어내지 않는다'));
   for (const m of ['로그인한 뒤 **계속**이라고', '**그냥 찾아 줘**라고', '**△△**로 넓혀서']) assert.ok(out.includes(m), m);
+});
+
+test('주제 기획: 진행 상황을 중간중간 알리고, 남은 시간은 실제로 걸린 시간으로 셈한다(1.13.0)', () => {
+  const out = fillTopic(template, base());
+  assert.ok(out.includes('**진행 상황을 꼭 알린다.**') && out.includes('2~3분마다 한 번 알린다') && out.includes('3~4개씩 나눠 돌려'));
+  assert.ok(out.includes('숫자는 실제로 한 만큼만 쓰고') && out.includes('늦어지면 까닭과 새로 걸릴 시간을 바로 말한다'));
+});
+
+test('주제 기획: 서로 다른 형식의 영상 5개, 장면 흐름까지 옮긴다(1.13.0)', () => {
+  const out = fillTopic(template, base());
+  assert.ok(out.includes('5개는 형식이 서로 달라야 한다') && out.includes('**첫 문장만 빌리지 말고 장면 흐름까지 가져온다.**'));
+  assert.ok(out.includes('이 계정에서 새로 만들어 보면 좋을 것이다') && !out.includes('3~5개를 완성 대본'));
 });
 
 test('주제 기획: 대시보드가 읽는 저장 꼴은 그대로다', () => {

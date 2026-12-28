@@ -84,7 +84,7 @@ test('주제 기획: 묻는 것은 주제 하나이고, 예시는 그 계정에 
 test('주제 기획: 단계와 걸리는 시간을 먼저 알리고, 서로 다른 영상을 바탕으로 한 대본 5개를 바로 보여 주고, 올리라고 한 것만 올린다', () => {
   const out = fillTopic(template, base());
   for (const n of [1, 2, 3]) assert.ok(out.includes(`**[${n}/3] `), `${n}단계 안내가 없다`);
-  assert.ok(out.includes('도구를 쓰기 전에 걸리는 시간부터 알리고') && out.includes('보통 15~20분 걸려요'));
+  assert.ok(out.includes('도구를 쓰기 전에 걸리는 시간부터 알리고') && out.includes('보통 8~12분 걸려요'));
   assert.ok(out.includes('더 묻거나 고르게 하지 않고 완성 대본까지 바로 간다') && out.includes('바탕 영상이 모두 다른 완성 대본 5개를 보여 준다'));
   assert.ok(!out.includes('몇 번으로 쓸까요') && !out.includes('하나 골라 주세요'));
   assert.ok(out.includes('**고칠 곳을 말해 주세요. 마음에 드는 것은 "1번 올려 줘"라고 해 주세요.**'));
@@ -103,8 +103,13 @@ test('주제 기획: 터진 영상과 후킹에서 출발하고, 지어내지 �
 
 test('주제 기획: 진행 상황을 중간중간 알리고, 남은 시간은 실제로 걸린 시간으로 셈한다(1.13.0)', () => {
   const out = fillTopic(template, base());
-  assert.ok(out.includes('**진행 상황을 꼭 알린다.**') && out.includes('2~3분마다 한 번 알린다') && out.includes('3~4개씩 나눠 돌려'));
+  assert.ok(out.includes('**진행 상황을 꼭 알린다.**') && out.includes('2~3분마다 한 번 알린다') && out.includes('1분 넘게 도는 일은 뒤에서 돌려'));
   assert.ok(out.includes('숫자는 실제로 한 만큼만 쓰고') && out.includes('늦어지면 까닭과 새로 걸릴 시간을 바로 말한다'));
+});
+
+test('주제 기획: 기다리지 않아도 되는 일은 겹쳐서 한다(1.14.0)', () => {
+  const out = fillTopic(template, base());
+  for (const m of ['**빨리 끝내는 법.**', '탭 5개씩 한꺼번에', '앞 60초만, 가벼운 모델(whisper base)로', '여러 개 동시에 켜면 오히려 느리다']) assert.ok(out.includes(m), m);
 });
 
 test('주제 기획: 서로 다른 형식의 영상 5개, 장면 흐름까지 옮긴다(1.13.0)', () => {

@@ -96,7 +96,7 @@ test('주제 기획: 단계와 걸리는 시간을 먼저 알리고, 완성 대�
 test('주제 기획: 의도가 먼저이고 터진 영상은 재료이며, 지어내지 않는다', () => {
   const out = fillTopic(template, base());
   assert.ok(out.includes('**의도가 먼저다.**') && out.includes('**터진 포인트를 살린다. 못 살리면 그 영상은 쓰지 않는다.**') && out.includes('**후킹이 억지스러우면 그 대본은 내지 않는다.**'));
-  assert.ok(out.includes('후킹은 새로 짓지 않고') && out.includes('문장을 통째로 베끼거나 그 사람만의 사실을 옮기지 않고, 어디서 가져왔는지 남긴다'));
+  assert.ok(out.includes('자기 얘기라고 느낄 말로 연다') && out.includes('참고한 영상이 터진 까닭에서 가져오되, 문장은 이 사람 말로 쓴다'));
   assert.ok(out.includes('없는 경험·결과·숫자·고객 사례를 지어내지 않는다'));
   for (const m of ['로그인한 뒤 **계속**이라고', '**그냥 찾아 줘**라고', '**△△**로 넓혀서']) assert.ok(out.includes(m), m);
 });
@@ -120,7 +120,7 @@ test('주제 기획: 형식·바탕 영상 수를 강제하지 않는다(1.15.0)
 
 test('주제 기획: 대시보드가 읽는 저장 꼴은 그대로다', () => {
   const out = fillTopic(template, base());
-  assert.ok(out.includes('"introMd": "**[도입]**') && out.includes('추천 후킹의 `introMd` + 빈 줄로 정확히 시작하고'));
+  assert.ok(out.includes('"introMd": "**[도입]**') && out.includes('`recommended: true`인 후킹의 `introMd` + 빈 줄로 정확히 시작하고'));
   assert.ok(out.includes('`<date>-z<올리는 시각 HHMMSS>-<9 - 순서>`') && out.includes("{type:'scriptPlans', items:[고른 것]}"));
   for (const k of ['id', 'date', 'title', 'pillar', 'topic', 'intent', 'newStructure', 'why', 'apply', 'sources', 'materials', 'hooks', 'bodyMd']) assert.ok(out.includes(`"${k}":`), k);
 });
@@ -130,4 +130,12 @@ test('주제 기획: 대본을 틀에 끼우는 규칙을 다시 늘리지 않�
   for (const old of ['구간 6~8개', '대사 2~4줄', '꺾임(', '후보 10~15개', '구조 후보 3~5개', '2번까지만', '2개까지만']) assert.ok(!out.includes(old), old);
   assert.ok(out.includes('무엇을 참고하고, 어떤 형식으로, 몇 개를 쓸지는 네가 판단한다'));
   assert.ok(template.length < 8000, `지시문이 다시 길어졌다(${template.length}자)`);
+});
+
+test('후킹: 남의 첫 문장에 소재만 바꿔 끼우기, 3안 채우기, 안마다 출처 적기를 다시 넣지 않는다(1.18.0)', () => {
+  for (const name of ['매일할일.md', '주제기획.md']) {
+    const text = fs.readFileSync(new URL(`../prompts/${name}`, import.meta.url), 'utf8');
+    for (const old of ['소재만 바꾼다', '후킹 3안', '후킹 안마다 출처']) assert.ok(!text.includes(old), `${name}: ${old}`);
+    assert.ok(text.includes('후킹은 제일 좋은 것 하나면 된다'), name);
+  }
 });

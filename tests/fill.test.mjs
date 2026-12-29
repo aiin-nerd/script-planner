@@ -170,7 +170,7 @@ test('채운 지시문의 출처 예시는 내 영상까지 메모를 한 줄로
   for (const platform of ['instagram', 'tiktok']) {
     const out = fill(template, { ...base(), '플랫폼': platform });
     const notes = out.split('\n').filter((l) => l.trim().startsWith('{"where":'));
-    assert.equal(notes.length, 3, platform);
+    assert.equal(notes.length, 4, platform);
     for (const l of notes) { assert.ok(/참고한 점|맞는 까닭|살린 곳/.test(l), l); assert.ok(!l.includes('한 줄'), l); }
   }
 });
@@ -212,7 +212,7 @@ test('다른 레퍼런스로 채우지 않고, 출처 자리에도 다른 종류
 test('라이브러리에서는 대본 구조만, 더 나을 때만 빌리고 없어도 멈추지 않는다', () => {
   for (const platform of ['instagram', 'tiktok']) {
     const out = fill(template, { ...base(), '플랫폼': platform });
-    for (const must of ["`kind`가 `structure`인 것만", '`analysis.대본구조`', '`reelAnalysis[sc].analysis.대본구조`', '분명히 나을 때만', '없으면 그냥 넘어간다',
+    for (const must of ['`structure`(대본 구조)', '`대본구조`', '`reelAnalysis[sc].analysis`', '분명히 나을 때만', '없으면 그냥 넘어간다',
       '그 영상의 소재와 대사는 가져오지 않는다', '"where": "라이브러리(대본 구조)"', '첫 줄이 리서처 카드가 아니면']) assert.ok(out.includes(must), must);
   }
 });
@@ -222,12 +222,17 @@ test('주인 이야기는 들어맞으면 대사에 넣고, 안 맞으면 끼우
   assert.ok(out.includes('내 이야기는 들어맞을 때 대사에 녹인다') && out.includes('안 맞으면 억지로 끼우지 않는다'));
 });
 
+test('힘쓰는 순서는 후킹·주제·내용이고, 후킹은 담긴 후킹에서 여는 방식을 가져오며 말투는 가볍게만 맞춘다(1.20.0)', () => {
+  const out = fill(template, base());
+  for (const must of ['① 후킹 ② 주제 ③ 풀 스크립트의 내용', '레퍼런싱 요소에 담긴 후킹에서 여는 방식', '문장은 이 주제로 새로 쓴다', '애매하게 섞지 않는다', '말투는 가볍게만 맞춘다', '"where": "라이브러리(후킹)"']) assert.ok(out.includes(must), must);
+});
+
 // ── 틀에 끼우는 규칙을 뺐다 (1.16.0) ──
 test('매일 지시문은 방법을 모델에 맡기고, 끼워 맞추게 하던 규칙을 다시 늘리지 않는다', () => {
   const out = fill(template, base());
   for (const must of ['네가 판단한다', '개수를 채우려고 덜 좋은 것을 넣지 않는다', '터진 포인트를 살린다', '후킹이 억지스러우면 그 대본은 내지 않는다', '어디가 실제고 어디가 예시인지']) assert.ok(out.includes(must), must);
   for (const old of ['구간 6~8개', '대사 2~4줄', '꺾임', '2번까지만', '2개까지만']) assert.ok(!out.includes(old), old);
-  assert.ok(template.length < 6500, `지시문이 다시 길어졌다(${template.length}자)`);
+  assert.ok(template.length < 7000, `지시문이 다시 길어졌다(${template.length}자)`);
 });
 
 test('이제 쓰지 않는 답은 묻지 않고, 카드 대본 루틴을 쓸 때만 그 답을 본다', () => {

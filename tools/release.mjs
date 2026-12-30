@@ -50,7 +50,7 @@ if (!fs.readFileSync(path.join(KIT, 'CHANGELOG.md'), 'utf8').includes(`## ${vers
 const pkg = JSON.parse(fs.readFileSync(path.join(KIT, 'package.json'), 'utf8'));
 if (pkg.version !== version) stop(`package.json 의 version(${pkg.version}) 이 VERSION(${version}) 과 다르다`);
 
-const t = spawnSync('npm', ['test', '--silent'], { cwd: KIT, encoding: 'utf8' });
+const t = spawnSync('npm', ['test', '--silent'], { cwd: KIT, encoding: 'utf8', shell: process.platform === 'win32' });
 if (t.status !== 0) stop('시험이 통과하지 못했다\n' + String(t.stdout + t.stderr).slice(-1500));
 
 if (dry) { console.log(`검사 통과 (${version}). 넘기지 않음`); process.exit(0); }

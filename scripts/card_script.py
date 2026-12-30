@@ -697,7 +697,8 @@ def cmd_setup(label):
 def library_of(stj):
     """레퍼런싱 요소에 담긴 후킹과 대본 구조. 레퍼런스는 분석을 100개씩 나눠 받고, 내 영상은 받아 둔 분석을 쓴다. 못 받으면 비워 두고 넘어간다."""
     res = {'hook': [], 'structure': []}
-    items = [x for x in stj.get('reelLibrary') or [] if x.get('kind') in res and x.get('sc')]
+    hooks = {'visual': '시각 후킹', 'line': '멘트 후킹', 'hook': '후킹'}  # hook 은 대시보드 0.30.0 전 판의 이름
+    items = [x for x in stj.get('reelLibrary') or [] if (x.get('kind') in hooks or x.get('kind') == 'structure') and x.get('sc')]
     refs = list(dict.fromkeys(x['sc'] for x in items if x.get('src') == 'ref'))
     an = {}
     for i in range(0, len(refs), 100):
@@ -710,8 +711,8 @@ def library_of(stj):
     for x in items:
         a = (an.get(x['sc']) if x.get('src') == 'ref' else (mine.get(x['sc']) or {}).get('analysis')) or {}
         row = {'sc': x['sc'], 'card': (stj.get('cardNumbers') or {}).get(x['sc'])}
-        if x['kind'] == 'hook' and a.get('후킹대사'):
-            res['hook'].append(dict(row, **{k: a.get(k) or '' for k in ('후킹유형', '후킹대사', '후킹첫장면', '후킹이유')}))
+        if x['kind'] in hooks and (a.get('후킹대사') or (x['kind'] == 'visual' and a.get('후킹첫장면'))):
+            res['hook'].append(dict(row, 칸=hooks[x['kind']], **{k: a.get(k) or '' for k in ('후킹유형', '후킹대사', '후킹첫장면', '후킹이유')}))
         if x['kind'] == 'structure' and a.get('대본구조'):
             res['structure'].append(dict(row, 주제=a.get('주제') or '', 대본구조=a['대본구조']))
     return res

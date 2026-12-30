@@ -713,7 +713,7 @@ def library_of(stj):
         a = (an.get(x['sc']) if x.get('src') == 'ref' else (mine.get(x['sc']) or {}).get('analysis')) or {}
         row = {'sc': x['sc'], 'card': (stj.get('cardNumbers') or {}).get(x['sc'])}
         if x['kind'] in hooks and (a.get('후킹대사') or (x['kind'] == 'visual' and a.get('후킹첫장면'))):
-            # 대시보드 0.32.0: 멘트 후킹 줄에는 빈칸 공식, 시각 후킹 줄에는 장치 이름과 쓰는 법이 있다
+            # 대시보드 0.32.0: 멘트 후킹 줄에는 빈칸 템플릿, 시각 후킹 줄에는 장치 이름과 쓰는 법이 있다
             line = next((t for t in why.get(x['sc'], []) if t.startswith(hooks[x['kind']] + ':')), '')
             res['hook'].append(dict(row, 칸=hooks[x['kind']], 가져올것=line, **{k: a.get(k) or '' for k in ('후킹유형', '후킹대사', '후킹첫장면', '후킹이유')}))
         if x['kind'] == 'structure' and a.get('대본구조'):

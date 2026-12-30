@@ -8,7 +8,7 @@
 //   node tools/release.mjs          검사 → dev 올리기 → main 으로 넘기기
 //
 // 검사: 시험 전부 통과 · 키로 보이는 값 없음 · 섞이면 안 되는 이름 없음 · 커밋에 개인 메일 없음 ·
-//       이 PC 에만 남아야 하는 파일(답·참고 사진·채운 지시문)이 저장소에 없음 · VERSION 과 변경 기록·package.json 이 맞음.
+//       이 PC 에만 남아야 하는 파일(답·참고 사진·채운 지시문)이 저장소에 없음 · VERSION 과 변경 기록·새소식·package.json 이 맞음.
 // 이름 목록은 저장소에 두지 않는다. 환경 변수 KIT_FORBIDDEN 이 가리키는 파일(낱말을 공백·줄바꿈으로 구분)을 쓴다.
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -47,6 +47,11 @@ if (mails.length) stop('커밋에 개인 메일이 남아 있다 (noreply 주소
 const version = fs.readFileSync(path.join(KIT, 'VERSION'), 'utf8').trim();
 if (!/^\d+\.\d+\.\d+$/.test(version)) stop('VERSION 이 1.2.3 꼴이 아니다');
 if (!fs.readFileSync(path.join(KIT, 'CHANGELOG.md'), 'utf8').includes(`## ${version} `)) stop(`CHANGELOG.md 에 ${version} 줄이 없다`);
+let news;
+try { news = JSON.parse(fs.readFileSync(path.join(KIT, '새소식.json'), 'utf8')); } catch (e) { stop('새소식.json 을 읽지 못했다: ' + e.message); }
+const told = (news.versions || []).find((v) => v.version === version);
+if (!news.name || !told || !Array.isArray(told.items)) stop(`새소식.json 에 ${version} 이 없다. 사용자에게 알릴 것을 쉬운 말로 적는다(없으면 items 를 빈 목록으로)`);
+if (told.dashboard !== undefined && !/^\d+\.\d+\.\d+$/.test(told.dashboard)) stop('새소식.json 의 dashboard 는 1.2.3 꼴로 적는다');
 const pkg = JSON.parse(fs.readFileSync(path.join(KIT, 'package.json'), 'utf8'));
 if (pkg.version !== version) stop(`package.json 의 version(${pkg.version}) 이 VERSION(${version}) 과 다르다`);
 

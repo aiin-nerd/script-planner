@@ -5,6 +5,8 @@
 // prompts/주제기획.md 는 늘 채워 routine/주제기획/SKILL.md 를 만든다(주제 기획 스킬 — 깔지는 골라서. 새로 답할 칸 없음).
 // 매일 지시문에는 콘티 붙이는 순서가 들어가고, 대시보드에 GPT 가 연결됐을 때만 돈다(만드는 법은 prompts/촬영콘티.md). "촬영 콘티 개수"를 0 으로 적으면 아예 뺀다.
 //
+// 루틴에 등록하는 것은 routine/루틴_지시문.md 의 짧은 글이다. 돌 때마다 채운 파일을 읽으므로, 새 판을 받아 다시 채우면 루틴도 따라온다.
+//
 //   node scripts/fill.mjs            채워서 routine/ 에 쓴다
 //   node scripts/fill.mjs --check    쓰지 않고 답이 다 찼는지만 본다
 //
@@ -150,6 +152,14 @@ export function fillTopic(template, answers, env = {}) {
   return head + text.replace(/[ \t]+$/gm, '').trimEnd() + '\n' + story;
 }
 
+// 루틴에 등록하는 짧은 글 — 채운 파일을 읽고 그대로 하게 한다
+export function pointer(env = {}, card = false) {
+  const dir = kitDir(env);
+  const one = (name, file, head, stop) => `# ${name}\n\n\`\`\`text\n${dir}/routine/${file} 를 처음부터 끝까지 읽고, [${head}] 아래를 그대로 한다. 맨 위 [설정]은 등록할 때만 쓰는 것이니 건너뛴다. 그 파일의 규칙이 이 글보다 우선한다.\n파일을 못 찾거나 끝까지 읽지 못하면 대시보드에 아무것도 쓰지 말고 "${stop}"라고 보고하고 멈춘다.\n\`\`\`\n`;
+  return one('매일 루틴', '매일할일_채움.md', '매일 할 일', '대본 루틴 파일을 찾지 못했어요')
+    + (card ? '\n' + one('카드 대본 루틴', '카드대본_채움.md', '카드 대본', '카드 대본 루틴 파일을 찾지 못했어요') : '');
+}
+
 // 카드 대본 루틴을 쓰는가 — 단계 이름을 적었을 때만
 export const wantsCard = (answers) => !blank(answers['카드 대본 단계 이름']);
 
@@ -191,6 +201,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const version = fs.readFileSync(path.join(KIT, 'VERSION'), 'utf8').trim();
     fs.writeFileSync(path.join(dir, '매일할일_채움.md'), text);
     fs.writeFileSync(path.join(dir, '바탕_판.txt'), version + '\n');
+    fs.writeFileSync(path.join(dir, '루틴_지시문.md'), pointer({}, !!card));
     console.log(`채움: routine/매일할일_채움.md (바탕 판 ${version})`);
     if (card) { fs.writeFileSync(path.join(dir, '카드대본_채움.md'), card); console.log('채움: routine/카드대본_채움.md'); }
     fs.mkdirSync(path.join(dir, '주제기획'), { recursive: true });

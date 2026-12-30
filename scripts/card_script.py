@@ -700,11 +700,12 @@ def library_of(stj):
     hooks = {'visual': '시각 후킹', 'line': '멘트 후킹', 'hook': '후킹'}  # hook 은 대시보드 0.30.0 전 판의 이름
     items = [x for x in stj.get('reelLibrary') or [] if (x.get('kind') in hooks or x.get('kind') == 'structure') and x.get('sc')]
     refs = list(dict.fromkeys(x['sc'] for x in items if x.get('src') == 'ref'))
-    an = {}
+    an, why = {}, {}
     for i in range(0, len(refs), 100):
         try:
             for r in get_json('/api/discoveries?scs=' + ','.join(refs[i:i + 100])) or []:
                 an[r.get('shortcode')] = r.get('analysis') or {}
+                why[r.get('shortcode')] = (r.get('point') or '').split('\n')
         except Exception:
             pass
     mine = stj.get('reelAnalysis') or {}
@@ -712,7 +713,9 @@ def library_of(stj):
         a = (an.get(x['sc']) if x.get('src') == 'ref' else (mine.get(x['sc']) or {}).get('analysis')) or {}
         row = {'sc': x['sc'], 'card': (stj.get('cardNumbers') or {}).get(x['sc'])}
         if x['kind'] in hooks and (a.get('후킹대사') or (x['kind'] == 'visual' and a.get('후킹첫장면'))):
-            res['hook'].append(dict(row, 칸=hooks[x['kind']], **{k: a.get(k) or '' for k in ('후킹유형', '후킹대사', '후킹첫장면', '후킹이유')}))
+            # 대시보드 0.32.0: 멘트 후킹 줄에는 빈칸 공식, 시각 후킹 줄에는 장치 이름과 쓰는 법이 있다
+            line = next((t for t in why.get(x['sc'], []) if t.startswith(hooks[x['kind']] + ':')), '')
+            res['hook'].append(dict(row, 칸=hooks[x['kind']], 가져올것=line, **{k: a.get(k) or '' for k in ('후킹유형', '후킹대사', '후킹첫장면', '후킹이유')}))
         if x['kind'] == 'structure' and a.get('대본구조'):
             res['structure'].append(dict(row, 주제=a.get('주제') or '', 대본구조=a['대본구조']))
     return res

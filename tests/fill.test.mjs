@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import { fill, fillDaily, check, ASKED, DERIVED, fillCard, checkCard, wantsCard, CARD_ASKED, CARD_DERIVED } from '../scripts/fill.mjs';
+import { fill, fillDaily, fillDraft, check, ASKED, DERIVED, fillCard, checkCard, wantsCard, CARD_ASKED, CARD_DERIVED } from '../scripts/fill.mjs';
 import { spawnSync } from 'node:child_process';
 
 const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -209,8 +209,8 @@ test('다른 레퍼런스로 채우지 않고, 출처 자리에도 다른 종류
 // ── 원본 하나에 충실하게, 요소를 끼우지 않는다 (1.26.0) ──
 const read1 = (f) => fs.readFileSync(new URL('../prompts/' + f, import.meta.url), 'utf8');
 const borrowed = ['분명히 나을 때만', '여는 방식을 가져온다', '가장 센 것에서 가져오고', 'library.hook', 'library.structure', '"where": "라이브러리', '여럿을 섞어도'];
-test('기획 카드·매일 대본·주제 대본·카드 대본 모두 원본의 후킹과 전개를 따르고 다른 영상의 요소를 끼우지 않는다', () => {
-  for (const f of ['기획초안.md', '매일할일.md', '주제기획.md', '카드대본.md']) {
+test('완성 대본·주제 대본·카드 대본은 원본의 후킹과 전개를 따르고 다른 영상의 요소를 끼우지 않는다', () => {
+  for (const f of ['매일할일.md', '주제기획.md', '카드대본.md']) {
     const text = fs.readFileSync(new URL('../prompts/' + f, import.meta.url), 'utf8');
     assert.ok(/골라 끼우지 않는다/.test(text), f);
     assert.ok(/그대로 따른다|그대로 따르고/.test(text), f);
@@ -218,17 +218,16 @@ test('기획 카드·매일 대본·주제 대본·카드 대본 모두 원본�
   }
 });
 
-test('기획 카드에는 대사까지 쓴 스크립트가 들어간다(1.27.0)', () => {
-  const draft = read1('기획초안.md');
-  for (const must of ['## 스크립트 쓰는 법', '초, 구간 이름, 화살표는 적지 않는다', '코드 상자 안에', '"bodyMd": "스크립트 그대로']) assert.ok(draft.includes(must), must);
-  assert.ok(read1('매일기획.md').includes('대사까지 쓴 스크립트') && read1('주제기획.md').includes('"스크립트 쓰는 법"을 그대로 따른다'));
+test('"대본 쓰자"는 쓰는 법을 자기 글 안에 담고 있다(1.31.0)', () => {
+  const t = read1('주제기획.md');
+  assert.ok(t.includes('**스크립트 쓰는 법.**') && t.includes('초, 구간 이름, 화살표는 적지 않는다'));
+  assert.ok(!t.includes('"스크립트 쓰는 법"을 그대로 따른다'), '없어진 글을 가리킨다');
 });
 
 // ── 판단을 한쪽으로 기울게 하는 것을 넣지 않는다 (1.28.0) ──
 test('따라 쓰게 되는 본보기, 늘 쓰던 틀, 채택·버림에서 읽은 취향을 지시문에 넣지 않는다', () => {
   for (const f of ['기획초안.md', '매일기획.md', '매일할일.md', '주제기획.md', '카드대본.md'])
     for (const old of ['본보기', '기존 영상 틀', '잘된 후킹 방식', '취향을 읽', '버림 메모의 이유는 피하고', '눈금으로 삼는다']) assert.ok(!read1(f).includes(old), f + ': ' + old);
-  assert.ok(read1('기획초안.md').length < 2800, '지침이 다시 길어졌다');
   const basis = fs.readFileSync(new URL('../docs/선별기준.md', import.meta.url), 'utf8');
   for (const old of ['메모를 따른다', '채택 메모에 적힌 방향']) assert.ok(!basis.includes(old), old);
   // 예전 답에 없어진 칸이 남아 있어도 그대로 돌고, 그 글은 지시문에 들어가지 않는다
@@ -257,12 +256,25 @@ test('매일 지시문은 방법을 모델에 맡기고, 끼워 맞추게 하던
 
 // ── 매일 올리는 것은 기획 카드 (1.25.0) ──
 const readPrompt = (f) => fs.readFileSync(path.join(KIT, 'prompts', f), 'utf8');
-test('매일 루틴은 "기획해 줘"와 같은 지침 하나로 기획 카드를 만든다', () => {
-  const out = fillDaily(readPrompt, base(), { kitDir: 'C:\\키트' });
-  for (const must of ['[매일 할 일]', 'C:/키트/routine/기획초안_채움.md', '기획 카드 3개', '처음 하는 일처럼', '취향을 짐작하지 않는다', '기억, 지침, 다른 파일에 적지 않는다', 'prompts/촬영콘티.md', '"source":"대본 자동기획"']) assert.ok(out.includes(must), must);
-  for (const old of ['버림 메모의 이유는 피하고', '채택 메모', '풀 스크립트', '기획 5개']) assert.ok(!out.includes(old), old);
-  assert.ok(!/\[(?:키트 폴더|촬영 콘티 순서|리서처 카드 조건|분야 안전 규칙|시간대)\]/.test(out));
-  assert.ok(!fillDaily(readPrompt, { ...base(), '촬영 콘티 개수': 0 }).includes('콘티를 붙인다'));
+// ── 짧은 부탁 하나로 만든다 (1.31.0) ──
+test('매일 기획과 "기획해 줘"는 같은 짧은 부탁을 쓰고, 계정 답에서 규칙을 끌어오지 않는다', () => {
+  const env = { kitDir: 'C:\\키트' }, rules = { '호칭·말투 규칙': '호칭규칙표', '분야 안전 규칙': '안전규칙표', '분량 기준': '분량표', '시청자': '시청자표', '주요 주제': '주제표' };
+  const daily = fillDaily(readPrompt, { ...base(), ...rules }, env), ask = fillDraft(readPrompt('기획초안.md'), { ...base(), ...rules }, env);
+  const core = (t) => t.split('우선 내 계정(')[1].split('어떻게 고르고 쓸지는 네 판단에 맡길게')[0];
+  assert.equal(core(daily), core(ask));
+  for (const out of [daily, ask]) {
+    for (const must of ['@sample.shop', '총 5개', '후킹은 그 주제에 맞고 어울리는 걸로', "d.origin === 'reels_tab'", 'https://www.instagram.com/reel/<shortcode>/', 'Asia/Seoul']) assert.ok(out.includes(must), must);
+    for (const k of [...ASKED, ...DERIVED, '키트 폴더']) assert.ok(!out.includes('[' + k + ']'), k);
+    for (const mark of Object.values(rules)) assert.ok(!out.includes(mark), mark);
+    assert.ok(!/콘티|스토리보드|채택|버림/.test(out));
+    assert.ok(out.length < 3000, '다시 길어졌다: ' + out.length);
+  }
+  assert.ok(daily.includes('[매일 할 일]') && daily.includes('"source":"대본 자동기획"'));
+  assert.ok(ask.includes('올리라고 한 것만'));
+});
+test('틱톡 계정은 카드 고르는 조건과 주소 꼴이 틱톡 것으로 들어간다', () => {
+  const out = fillDaily(readPrompt, { ...base(), '플랫폼': 'tiktok' });
+  assert.ok(out.includes('tiktok.com/@') && out.includes('shortcode 칸에 영상 번호') && !out.includes('instagram.com'));
 });
 test('완성 대본을 고른 계정만 전처럼 완성 대본을 받고, 틀린 낱말은 알려 준다', () => {
   assert.equal(fillDaily(readPrompt, { ...base(), '매일 기획 방식': '완성 대본' }), fill(template, { ...base(), '매일 기획 방식': '완성 대본' }));

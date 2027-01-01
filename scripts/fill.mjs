@@ -5,7 +5,6 @@
 // 매일 올리는 것은 기획 카드다(prompts/매일기획.md → routine/매일할일_채움.md, 1.25.0). 답에 "매일 기획 방식": "완성 대본"이라고 적은 계정만 prompts/매일할일.md 를 쓴다.
 // prompts/기획초안.md 도 늘 채워 routine/기획초안_채움.md 를 만든다(스크립트까지 쓴 기획 카드 — 주제 기획 스킬이 읽는다).
 // prompts/주제기획.md 는 늘 채워 routine/주제기획/SKILL.md 를 만든다(주제 기획 스킬 — 깔지는 골라서. 새로 답할 칸 없음).
-// 매일 지시문에는 콘티 붙이는 순서가 들어가고, 대시보드에 GPT 가 연결됐을 때만 돈다(만드는 법은 prompts/촬영콘티.md). "촬영 콘티 개수"를 0 으로 적으면 아예 뺀다.
 //
 // 루틴에 등록하는 것은 routine/루틴_지시문.md 의 짧은 글이다. 돌 때마다 채운 파일을 읽으므로, 새 판을 받아 다시 채우면 루틴도 따라온다.
 //
@@ -23,7 +22,7 @@ export const ASKED = ['계정 아이디', '계정 이름', '대시보드 주소'
   '주인 이야기 이름', '호칭·말투 규칙', '화자 목록', '시청자', '분량 기준', '확인된 것만 쓰는 사실', '분야 안전 규칙'];
 // 답에서 만들어 내는 칸
 export const DERIVED = ['영상 부르는 말', '레퍼런스 주소 형식', '플랫폼 참고', '대사 언어 규칙', '후킹 언어 규칙',
-  '평소 대비 확인법', '내 영상 출처 예시', '내 영상 출처 규칙', '리서처 카드 조건', '촬영 콘티 순서'];
+  '평소 대비 확인법', '내 영상 출처 예시', '내 영상 출처 규칙', '리서처 카드 조건'];
 
 // 매일 루틴이 올리는 것 — 칸이 없으면 기획 카드(1.25.0)
 export const DAILY_WAYS = ['기획 카드', '완성 대본'];
@@ -93,17 +92,10 @@ export function check(answers) {
   if (blank(answers['대사 언어'])) problems.push('대사 언어: 비어 있다');
   if (answers['번역 병기'] === true && /^한국어$/.test(String(answers['대사 언어']).trim())) problems.push('번역 병기: 대사 언어가 한국어면 false 로 둔다');
   if (answers['매일 기획 방식'] !== undefined && !DAILY_WAYS.includes(answers['매일 기획 방식'])) problems.push('매일 기획 방식: "기획 카드" 또는 "완성 대본"');
-  const n = answers['촬영 콘티 개수'];
-  if (n !== undefined && !(Number.isInteger(n) && n >= 0 && n <= 5)) problems.push('촬영 콘티 개수: 0(GPT 를 연결해도 안 만듦)부터 5(모두)까지의 숫자');
   return problems;
 }
 
 const kitDir = (env) => String(env?.kitDir || KIT).replace(/\\/g, '/');
-// 촬영 콘티 — GPT 를 연결한 대시보드에서만 돈다(1.19.0). 칸이 없으면 하루 1개, 0 이면 지시문에 아무것도 넣지 않는다
-const storyboards = (answers) => answers['촬영 콘티 개수'] ?? 1;
-const storyboardStep = (n, dir) => (n
-  ? `- 촬영 콘티: 기획을 다 올리고 확인한 뒤에 한다. \`/api/state\`의 \`health.env.OPENAI_API_KEY\`가 \`true\`일 때만 하고, 아니면 말없이 건너뛴다. 올린 기획 ${n >= 5 ? '모두' : `중 먼저 찍으면 좋을 ${n}개`}에 \`${dir}/prompts/촬영콘티.md\` 를 읽고 그대로 콘티를 붙인다. 못 만든 것은 콘티 없이 두고 까닭을 보고에 한 줄 적는다.`
-  : '');
 
 export function values(answers, env = {}) {
   const p = PLATFORM[answers['플랫폼']];
@@ -119,7 +111,6 @@ export function values(answers, env = {}) {
   out['내 영상 출처 예시'] = p.mineSource(out['계정 아이디'], out['주인 이야기 이름']);
   out['내 영상 출처 규칙'] = p.mineRule();
   out['리서처 카드 조건'] = p.pool;
-  out['촬영 콘티 순서'] = storyboardStep(storyboards(answers), kitDir(env));
   out['대사 언어 규칙'] = both
     ? `대사와 자막은 실제 영상에서 말할 ${lang}로 쓰고, 대사·자막 줄마다 바로 아랫줄에 \`→ \`로 시작하는 한국어 번역을 붙인다. 문장은 내 영상 대본처럼 짧고 쉬운 구어체로, 번역은 낱말을 옮기지 말고 뜻이 통하게 쓴다.`
     : `대사와 자막은 ${lang}로 쓴다.`;
@@ -131,7 +122,7 @@ export function fill(template, answers, env = {}) {
   const problems = check(answers);
   if (problems.length) throw new Error('답이 덜 찼다\n- ' + problems.join('\n- '));
   const v = values(answers, env);
-  let text = v['촬영 콘티 순서'] ? template : template.replace(/^\[촬영 콘티 순서\]\r?\n/m, ''); // 안 쓰면 빈 줄도 남기지 않는다
+  let text = template;
   for (const [k, val] of Object.entries(v)) text = text.split(`[${k}]`).join(val);
   const left = [...ASKED, ...DERIVED].filter((k) => text.includes(`[${k}]`));
   if (left.length) throw new Error('채우지 못한 자리가 남았다: ' + left.join(', '));
@@ -142,8 +133,9 @@ export function fill(template, answers, env = {}) {
 export function fillDraft(template, answers, env = {}) {
   const problems = check(answers);
   if (problems.length) throw new Error('답이 덜 찼다\n- ' + problems.join('\n- '));
-  let text = template;
-  for (const [k, val] of Object.entries({ ...values(answers, env), '키트 폴더': kitDir(env) })) text = text.split(`[${k}]`).join(val);
+  const v = values(answers, env);
+  let text = v['플랫폼 참고'] ? template : template.split('. [플랫폼 참고])').join(')'); // 적을 것이 없으면 자리도 남기지 않는다
+  for (const [k, val] of Object.entries({ ...v, '키트 폴더': kitDir(env) })) text = text.split(`[${k}]`).join(val);
   const left = [...ASKED, ...DERIVED, '키트 폴더'].filter((k) => text.includes(`[${k}]`));
   if (left.length) throw new Error('채우지 못한 자리가 남았다: ' + left.join(', '));
   return text.replace(/[ \t]+$/gm, '');
@@ -152,8 +144,7 @@ export function fillDraft(template, answers, env = {}) {
 // 매일 루틴의 지시문 — read 는 prompts/ 의 파일을 읽어 주는 함수
 export function fillDaily(read, answers, env = {}) {
   if (answers['매일 기획 방식'] === '완성 대본') return fill(read('매일할일.md'), answers, env);
-  const t = read('매일기획.md');
-  return fillDraft(storyboards(answers) ? t : t.replace(/^\[촬영 콘티 순서\]\r?\n/m, ''), answers, env);
+  return fillDraft(read('매일기획.md'), answers, env);
 }
 
 // 주제 기획 스킬 — 지시문 앞에 Aside 스킬 머리말을 붙여 SKILL.md 로 만든다
@@ -166,11 +157,9 @@ export function fillTopic(template, answers, env = {}) {
   for (const [k, val] of Object.entries(v)) text = text.split(`[${k}]`).join(val);
   const left = [...ASKED, ...DERIVED].filter((k) => text.includes(`[${k}]`));
   if (left.length) throw new Error('채우지 못한 자리가 남았다: ' + left.join(', '));
-  const desc = `@${v['계정 아이디']}(${v['계정 이름']}) 주제 지정 ${v['영상 부르는 말']} 기획과 대본. "기획해 줘", "기획 뽑아 줘"라고 하면 스크립트까지 쓴 기획 카드 3개 이상을 보여 준다. 사용자가 영상 주제나 참고 영상 링크, 조건(시청자, 길이, 포맷, 꼭 넣을 것 등)을 주고 대본을 써 달라고 할 때, 또는 "대본 쓰자"라고만 할 때도 쓴다. 대본을 쓸 때 주제가 없으면 주제만 묻는다. 사용자의 의도와 주제에 맞는 완성 대본 3~5개(개수를 말하면 그 수)를 터진 영상을 참고해 바로 보여 준다. 걸리는 시간과 진행 상황을 중간중간 알린다. 고칠 곳을 고치고, 올려 달라고 한 것만 콘텐츠 대시보드 대본기획 탭의 검토할 초안 맨 앞에 올린다.`;
+  const desc = `@${v['계정 아이디']}(${v['계정 이름']}) 주제 지정 ${v['영상 부르는 말']} 기획과 대본. "기획해 줘", "기획 뽑아 줘"라고 하면 스크립트까지 쓴 기획 카드 5개를 보여 준다. 사용자가 영상 주제나 참고 영상 링크, 조건(시청자, 길이, 포맷, 꼭 넣을 것 등)을 주고 대본을 써 달라고 할 때, 또는 "대본 쓰자"라고만 할 때도 쓴다. 대본을 쓸 때 주제가 없으면 주제만 묻는다. 사용자의 의도와 주제에 맞는 완성 대본 3~5개(개수를 말하면 그 수)를 터진 영상을 참고해 바로 보여 준다. 걸리는 시간과 진행 상황을 중간중간 알린다. 고칠 곳을 고치고, 올려 달라고 한 것만 콘텐츠 대시보드 대본기획 탭의 검토할 초안 맨 앞에 올린다.`;
   const head = `---\nname: ${yamlStr(TOPIC_SKILL_NAME)}\ndescription: ${yamlStr(desc)}\n---\n\n`;
-  // 지시문은 늘리지 않고 끝에 한 줄만 붙인다
-  const story = storyboards(answers) ? `\n## 스토리보드\n사용자가 스토리보드(콘티)도 붙여 달라고 하면, 올린 뒤에 \`${kitDir(env)}/prompts/촬영콘티.md\`를 읽고 그대로 한다.\n` : '';
-  return head + text.replace(/[ \t]+$/gm, '').trimEnd() + '\n' + story;
+  return head + text.replace(/[ \t]+$/gm, '').trimEnd() + '\n';
 }
 
 // 루틴에 등록하는 짧은 글 — 채운 파일을 읽고 그대로 하게 한다

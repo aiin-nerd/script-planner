@@ -219,10 +219,14 @@ test('기획 카드·매일 대본·주제 대본·카드 대본 모두 원본�
   }
 });
 
-test('기획 카드의 흐름은 초 없이 세로 화살표로 보여 주고, 올릴 때만 초를 붙인다', () => {
-  const text = fs.readFileSync(new URL('../prompts/기획초안.md', import.meta.url), 'utf8');
-  assert.ok(text.includes('아래 화살표(↓)') && text.includes('초는 적지 않는다') && text.includes('올릴 때는 화살표 대신'));
-  assert.equal((text.match(/^- \d+-\d+s /gm) || []).length, 0);
+test('기획 카드에는 흐름 대신 대사까지 쓴 스크립트가 들어가고, 모든 대본이 같은 꼴로 쓴다(1.27.0)', () => {
+  const read = (f) => fs.readFileSync(new URL('../prompts/' + f, import.meta.url), 'utf8');
+  const draft = read('기획초안.md');
+  for (const must of ['## 스크립트 쓰는 법', '원본 순서 그대로', '초, 구간 이름, 화살표는 적지 않는다', '코드 상자 안에', '"bodyMd": "스크립트 그대로']) assert.ok(draft.includes(must), must);
+  for (const old of ['대본은 쓰지 않는다', '0-3s', '↓', '(예상)']) assert.ok(!draft.includes(old), old);
+  assert.ok(!read('매일기획.md').includes('만들지 않는다. \n') && read('매일기획.md').includes('대사까지 쓴 스크립트'));
+  assert.ok(read('주제기획.md').includes('"스크립트 쓰는 법"을 그대로 따른다'));
+  for (const f of ['매일할일.md', '카드대본.md']) assert.ok(read(f).includes('**대사는 이렇게 쓴다.**'), f);
 });
 
 test('주인 이야기는 들어맞으면 대사에 넣고, 안 맞으면 끼우지 않는다', () => {

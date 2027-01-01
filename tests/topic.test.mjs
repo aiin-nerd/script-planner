@@ -152,6 +152,6 @@ test('"기획해 줘"는 기획 카드 문서로 보내고, 채우면 빈 자리
   assert.ok(out.includes('@sample.shop') && out.includes("d.origin === 'reels_tab'") && out.includes('C:/Users/me/script-planner/prompts/촬영콘티.md'));
 });
 test('기획 카드: 네 가지만 적고, 자료가 비어도 지어내지 않는다', () => {
-  for (const must of ['카드 3개 이상', '기둥은 서로 다르게', '비어 있으면 지어내지 말고', '버림 메모는 읽지 않는다', '없는 경험은 후킹에도 쓰지 않는다', '## 주제 정하기 (대본보다 먼저)', '최근 사흘 안에 담긴 원본에서 고른다', '내 계정에서 잘된 영상들과 나란히 놓고', '원본에 없는 예시나 상황을 새로 넣지 않는다', '원본 카드에 적힌 제목 그대로', '올리라고 한 것만']) assert.ok(draft.includes(must), must);
+  for (const must of ['카드 3개 이상', '기둥은 서로 다르게', '비어 있으면 지어내지 말고', '버림 메모는 읽지 않는다', '없는 경험은 후킹에도 쓰지 않는다', '## 주제 정하기 (대본보다 먼저)', '우리 계정에 올라오면 뜬금없으면 뺀다', '원본에 없는 예시나 상황을 새로 넣지 않는다', '원본 카드에 적힌 제목 그대로', '올리라고 한 것만']) assert.ok(draft.includes(must), must);
   assert.ok(draft.length < 6500, '길어지면 따르지 못한다: ' + draft.length);
 });

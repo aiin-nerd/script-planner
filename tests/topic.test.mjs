@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import { fillTopic, TOPIC_USED, TOPIC_SKILL_NAME, ASKED, DERIVED } from '../scripts/fill.mjs';
+import { fillDraft, fillTopic, TOPIC_USED, TOPIC_SKILL_NAME, ASKED, DERIVED } from '../scripts/fill.mjs';
 
 const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const template = fs.readFileSync(path.join(KIT, 'prompts', '주제기획.md'), 'utf8');
@@ -26,7 +26,7 @@ test('스킬 머리말이 붙고 큰따옴표가 들어간 계정 이름도 한 
   const out = fillTopic(template, base());
   const head = out.split('\n---\n')[0];
   assert.ok(out.startsWith('---\nname: "' + TOPIC_SKILL_NAME + '"\ndescription: "'));
-  assert.ok(head.includes('@sample.shop(샘플 \\"가게\\") 주제 지정 릴스 기획'));
+  assert.ok(head.includes('@sample.shop(샘플 \\"가게\\") 주제 지정 릴스 기획과 대본'));
   assert.equal(head.split('\n').length, 3);
 });
 
@@ -39,7 +39,7 @@ test('레퍼런스 수집·다른 쓰기는 막혀 있다', () => {
 
 test('틱톡·외국어 답이면 번역 병기 규칙과 틱톡 출처 규칙이 들어간다', () => {
   const out = fillTopic(template, { ...base(), '플랫폼': 'tiktok', '대사 언어': '영어', '번역 병기': true });
-  assert.ok(out.includes('주제 지정 틱톡 영상 기획'));
+  assert.ok(out.includes('주제 지정 틱톡 영상 기획과 대본'));
   assert.ok(out.includes('`영어 대사 / 한국어 번역` 꼴'));
   assert.ok(out.includes('card와 url을 비우고 주소는 note에'));
 });
@@ -78,7 +78,7 @@ test('주제 기획: 묻는 것은 주제 하나이고, 예시는 그 계정에 
   assert.ok(out.includes('다루는 것: 동네 빵집의 하루와 빵 만드는 과정. 보는 사람: 동네 손님.'));
   assert.ok(out.includes('묻는 것은 주제 하나다') && out.includes('스스로 주제를 정해 넘어가지 않는다'));
   assert.ok(!out.includes('어떤 느낌으로 만들까요') && !out.includes('어떤 방향으로 주제를'));
-  assert.ok(out.split('\n---\n')[0].includes('주제가 없으면 주제만 묻는다'));
+  assert.ok(out.split('\n---\n')[0].includes('대본을 쓸 때 주제가 없으면 주제만 묻는다'));
 });
 
 test('주제 기획: 단계와 걸리는 시간을 먼저 알리고, 완성 대본 3~5개를 바로 보여 주고, 올리라고 한 것만 올린다', () => {
@@ -138,4 +138,21 @@ test('후킹: 남의 첫 문장에 소재만 바꿔 끼우기, 3안 채우기, �
     for (const old of ['소재만 바꾼다', '후킹 3안', '후킹 안마다 출처']) assert.ok(!text.includes(old), `${name}: ${old}`);
     assert.ok(text.includes('후킹은 제일 좋은 것 하나면 된다'), name);
   }
+});
+
+// ── 기획 카드 (1.24.0) ──
+const draft = fs.readFileSync(path.join(KIT, 'prompts', '기획초안.md'), 'utf8').replace(/\r\n/g, '\n');
+test('"기획해 줘"는 기획 카드 문서로 보내고, 채우면 빈 자리가 남지 않는다', () => {
+  const env = { kitDir: 'C:\\Users\\me\\script-planner' };
+  const skill = fillTopic(template, base(), env), out = fillDraft(draft, base(), env);
+  assert.ok(skill.includes('`C:/Users/me/script-planner/routine/기획초안_채움.md`'));
+  assert.ok(skill.indexOf('## 먼저 볼 것') < skill.indexOf('## 대본을 부탁받았을 때'));
+  assert.ok(skill.split('\n---\n')[0].includes('\\"기획해 줘\\"'));
+  for (const k of [...ASKED, ...DERIVED, '키트 폴더']) assert.ok(!out.includes(`[${k}]`) && !skill.includes(`[${k}]`), k);
+  assert.ok(out.includes('@sample.shop') && out.includes("d.origin === 'reels_tab'") && out.includes('C:/Users/me/script-planner/prompts/촬영콘티.md'));
+});
+test('기획 카드: 네 가지만 적고, 자료가 비어도 지어내지 않으며, 본보기가 한 분야로 쏠리지 않는다', () => {
+  for (const must of ['말로 하는 대본은 쓰지 않는다', '카드는 최소 3개', '카드마다 다른 기둥', '비어 있는 것이 있으면 지어내지 말고', '버림 메모는 읽지 않는다', '제목도 마찬가지다', '모양만 본다', '올리라고 한 것만']) assert.ok(draft.includes(must), must);
+  assert.ok(draft.includes('1 · 흥미유발') && draft.includes('2 · 가게 이야기'));
+  assert.ok(draft.length < 6500, '길어지면 따르지 못한다: ' + draft.length);
 });

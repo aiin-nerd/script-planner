@@ -2,6 +2,7 @@
 // 지시문 채우기 — config/account.json 의 답으로 prompts/매일할일.md 의 [ ] 자리를 채워
 // routine/매일할일_채움.md 를 만든다. Node 표준 기능만 쓴다.
 // 답에 "카드 대본 단계 이름"이 있으면 prompts/카드대본.md 도 채워 routine/카드대본_채움.md 를 만든다(카드 대본 루틴은 골라 쓰는 것).
+// prompts/기획초안.md 도 늘 채워 routine/기획초안_채움.md 를 만든다(대사 없이 기획 카드만 — 주제 기획 스킬이 읽는다).
 // prompts/주제기획.md 는 늘 채워 routine/주제기획/SKILL.md 를 만든다(주제 기획 스킬 — 깔지는 골라서. 새로 답할 칸 없음).
 // 매일 지시문에는 콘티 붙이는 순서가 들어가고, 대시보드에 GPT 가 연결됐을 때만 돈다(만드는 법은 prompts/촬영콘티.md). "촬영 콘티 개수"를 0 으로 적으면 아예 뺀다.
 //
@@ -135,20 +136,31 @@ export function fill(template, answers, env = {}) {
   return text.replace(/[ \t]+$/gm, '');
 }
 
+// 기획 초안 카드 — 주제 기획 스킬이 "기획해 줘"에서 읽는다 (1.24.0)
+export function fillDraft(template, answers, env = {}) {
+  const problems = check(answers);
+  if (problems.length) throw new Error('답이 덜 찼다\n- ' + problems.join('\n- '));
+  let text = template;
+  for (const [k, val] of Object.entries({ ...values(answers, env), '키트 폴더': kitDir(env) })) text = text.split(`[${k}]`).join(val);
+  const left = [...ASKED, ...DERIVED, '키트 폴더'].filter((k) => text.includes(`[${k}]`));
+  if (left.length) throw new Error('채우지 못한 자리가 남았다: ' + left.join(', '));
+  return text.replace(/[ \t]+$/gm, '');
+}
+
 // 주제 기획 스킬 — 지시문 앞에 Aside 스킬 머리말을 붙여 SKILL.md 로 만든다
 const yamlStr = (s) => '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\s*\n\s*/g, ' ') + '"';
 export function fillTopic(template, answers, env = {}) {
   const problems = check(answers);
   if (problems.length) throw new Error('답이 덜 찼다\n- ' + problems.join('\n- '));
   const v = values(answers, env);
-  let text = template;
+  let text = template.split('[키트 폴더]').join(kitDir(env));
   for (const [k, val] of Object.entries(v)) text = text.split(`[${k}]`).join(val);
   const left = [...ASKED, ...DERIVED].filter((k) => text.includes(`[${k}]`));
   if (left.length) throw new Error('채우지 못한 자리가 남았다: ' + left.join(', '));
-  const desc = `@${v['계정 아이디']}(${v['계정 이름']}) 주제 지정 ${v['영상 부르는 말']} 기획. 사용자가 영상 주제나 참고 영상 링크, 조건(시청자, 길이, 포맷, 꼭 넣을 것 등)을 주고 기획이나 대본을 뽑아 달라고 할 때, 또는 주제 없이 "대본 쓰자", "기획 뽑아 줘"라고만 할 때 쓴다. 주제가 없으면 주제만 묻는다. 사용자의 의도와 주제에 맞는 완성 대본 3~5개(개수를 말하면 그 수)를 터진 영상을 참고해 바로 보여 준다. 걸리는 시간과 진행 상황을 중간중간 알린다. 고칠 곳을 고치고, 올려 달라고 한 것만 콘텐츠 대시보드 대본기획 탭의 검토할 초안 맨 앞에 올린다.`;
+  const desc = `@${v['계정 아이디']}(${v['계정 이름']}) 주제 지정 ${v['영상 부르는 말']} 기획과 대본. "기획해 줘", "기획 뽑아 줘"라고 하면 대사 없이 짧은 기획 카드 3개 이상을 보여 준다. 사용자가 영상 주제나 참고 영상 링크, 조건(시청자, 길이, 포맷, 꼭 넣을 것 등)을 주고 대본을 써 달라고 할 때, 또는 "대본 쓰자"라고만 할 때도 쓴다. 대본을 쓸 때 주제가 없으면 주제만 묻는다. 사용자의 의도와 주제에 맞는 완성 대본 3~5개(개수를 말하면 그 수)를 터진 영상을 참고해 바로 보여 준다. 걸리는 시간과 진행 상황을 중간중간 알린다. 고칠 곳을 고치고, 올려 달라고 한 것만 콘텐츠 대시보드 대본기획 탭의 검토할 초안 맨 앞에 올린다.`;
   const head = `---\nname: ${yamlStr(TOPIC_SKILL_NAME)}\ndescription: ${yamlStr(desc)}\n---\n\n`;
   // 지시문은 늘리지 않고 끝에 한 줄만 붙인다
-  const story = storyboards(answers) ? `\n## 촬영 콘티\n사용자가 콘티도 붙여 달라고 하면, 올린 뒤에 \`${kitDir(env)}/prompts/촬영콘티.md\`를 읽고 그대로 한다.\n` : '';
+  const story = storyboards(answers) ? `\n## 스토리보드\n사용자가 스토리보드(콘티)도 붙여 달라고 하면, 올린 뒤에 \`${kitDir(env)}/prompts/촬영콘티.md\`를 읽고 그대로 한다.\n` : '';
   return head + text.replace(/[ \t]+$/gm, '').trimEnd() + '\n' + story;
 }
 
@@ -195,6 +207,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     const text = fill(fs.readFileSync(path.join(KIT, 'prompts', '매일할일.md'), 'utf8'), answers);
     const card = wantsCard(answers) ? fillCard(fs.readFileSync(path.join(KIT, 'prompts', '카드대본.md'), 'utf8'), answers) : null;
+    const draft = fillDraft(fs.readFileSync(path.join(KIT, 'prompts', '기획초안.md'), 'utf8'), answers);
     const topic = fillTopic(fs.readFileSync(path.join(KIT, 'prompts', '주제기획.md'), 'utf8'), answers);
     if (process.argv.includes('--check')) { console.log('답이 다 찼다' + (card ? ' (카드 대본 루틴 포함)' : '')); process.exit(0); }
     const dir = path.join(KIT, 'routine'); fs.mkdirSync(dir, { recursive: true });
@@ -204,6 +217,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     fs.writeFileSync(path.join(dir, '루틴_지시문.md'), pointer({}, !!card));
     console.log(`채움: routine/매일할일_채움.md (바탕 판 ${version})`);
     if (card) { fs.writeFileSync(path.join(dir, '카드대본_채움.md'), card); console.log('채움: routine/카드대본_채움.md'); }
+    fs.writeFileSync(path.join(dir, '기획초안_채움.md'), draft); console.log('채움: routine/기획초안_채움.md (기획 카드)');
     fs.mkdirSync(path.join(dir, '주제기획'), { recursive: true });
     fs.writeFileSync(path.join(dir, '주제기획', 'SKILL.md'), topic);
     console.log('채움: routine/주제기획/SKILL.md (주제 기획 스킬)');

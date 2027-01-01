@@ -41,7 +41,14 @@ try {
   } else {
     if (!String(r.stdout).includes('채움')) throw new Error('지시문 채우기가 아무 말도 하지 않았다');
     const { ['계정 아이디']: handle } = JSON.parse(read(at('config', 'account.json')));
-    for (const f of installedSkills(String(handle).trim())) fs.copyFileSync(at('routine', '주제기획', 'SKILL.md'), f);
+    const skills = installedSkills(String(handle).trim());
+    for (const f of skills) fs.copyFileSync(at('routine', '주제기획', 'SKILL.md'), f);
+    // 스킬을 안 깐 PC 는 "기획해 줘"가 안 통한다 — 한 번만 묻게 한다 (1.24.0)
+    const asked = at('routine', '기획스킬_물음.txt');
+    if (!skills.length && !fs.existsSync(asked)) {
+      todo.push('기획 스킬이 깔려 있지 않다. 사용자에게 "기획해 줘라고 하면 기획 카드를 바로 보여 주는 스킬을 깔까요?"라고 한 번만 묻고, 깐다고 하면 설치.md 8단계의 2번대로 넣는다.');
+      fs.writeFileSync(asked, new Date().toISOString() + '\n');
+    }
   }
   if (!fs.existsSync(mark)) todo.push('어사이드의 매일 루틴이 아직 지시문 전체를 담은 옛 방식이면 새 판을 따라오지 못한다. 사용자에게 이 말을 어사이드에 붙여 넣어 달라고 한다: "' + KIT.replace(/\\/g, '/') + '/설치.md 의 [루틴을 짧은 지시로 바꾸기]대로 해 줘"');
 

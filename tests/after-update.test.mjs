@@ -41,3 +41,12 @@ test('답이 모자라면 전 지시문을 남기고 물을 것을 알린다. �
   const r = p.run(); assert.equal(r.ok, true); assert.match(r.todo[0], /새로 답할 칸.*시청자/); assert.equal(fs.readFileSync(f, 'utf8'), '전 지시문');
   assert.equal(pc(null).run().ok, false); assert.equal(p.run('--busy').busy, false);
 });
+
+test('기획 카드가 채워지고, 스킬을 안 깐 PC 에는 깔지 한 번만 묻는다', () => {
+  const p = pc(); const r = p.run('--registered'); assert.equal(r.ok, true, r.error);
+  assert.match(fs.readFileSync(path.join(p.kit, 'routine', '기획초안_채움.md'), 'utf8'), /@sample\.shop/);
+  assert.equal(r.todo.length, 1); assert.match(r.todo[0], /기획 스킬이 깔려 있지 않다/);
+  assert.deepEqual(p.run().todo, []);
+  const q = pc(); const f = q.skill('0', 'sample.shop'); assert.deepEqual(q.run('--registered').todo, []);
+  assert.match(fs.readFileSync(f, 'utf8'), /기획초안_채움\.md/);
+});

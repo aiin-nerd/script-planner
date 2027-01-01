@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import { fill, fillDaily, check, ASKED, DERIVED, fillCard, checkCard, wantsCard, CARD_ASKED, CARD_DERIVED, CARD_STYLE } from '../scripts/fill.mjs';
+import { fill, fillDaily, check, ASKED, DERIVED, fillCard, checkCard, wantsCard, CARD_ASKED, CARD_DERIVED } from '../scripts/fill.mjs';
 import { spawnSync } from 'node:child_process';
 
 const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -14,8 +14,7 @@ const base = () => ({
   '화자 목록': '`사장:`·`자막:`', '시청자': '동네 손님', '대사 언어': '한국어', '번역 병기': false,
   '분량 기준': '40~60초 분량(대사·자막 공백 제외 250~400자)', '반복 금지 마무리 예시': '예: "내일도 문 엽니다"',
   '확인된 것만 쓰는 사실': '가격·영업 시간',
-  '기존 영상 틀': '  1. 훅: 오늘 구운 빵 한 장면\n  2. 마무리: 맺음말', '구체적으로 쓸 것': '재료·양·시간을 구체적으로 적는다.',
-  '분야 안전 규칙': '따로 없음', '잘된 후킹 방식': '결과 먼저 보여 주기',
+  '분야 안전 규칙': '따로 없음',
 });
 
 test('지시문의 [ ] 자리는 답하는 칸·만들어 내는 칸과 하나도 빠짐없이 맞는다', () => {
@@ -126,7 +125,7 @@ test('도우미의 자체 시험이 통과한다 (파이썬이 있는 PC 에서�
 
 // ── 채널 정체성에서 옮겨 온 답의 마크다운 기호 (1.3.2) ──
 test('답에 섞인 마크다운 제목·굵게 기호는 지시문에 넣을 때 걷어 내고, 적어 둔 답은 그대로 둔다', () => {
-  const answers = { ...cardBase(), '주요 주제': '## 동네 빵집의 하루\n**빵 만드는 과정**', '기존 영상 틀': '  1. **훅**: 오늘 구운 빵\n  * 마무리: 맺음말', '잘된 후킹 방식': '*결과* 먼저 #빵스타그램 2**3' };
+  const answers = { ...cardBase(), '주요 주제': '## 동네 빵집의 하루\n**빵 만드는 과정**', '분야 안전 규칙': '  1. **칼**: 조심\n  * *결과* 먼저 #빵스타그램 2**3' };
   const before = structuredClone(answers);
   const card = fillCard(cardTemplate, answers, { kitDir: '/kit', python: 'python3' });
   for (const out of [fill(template, answers), card]) {
@@ -134,10 +133,9 @@ test('답에 섞인 마크다운 제목·굵게 기호는 지시문에 넣을 �
     assert.ok(!out.includes('## 동네 빵집') && !out.includes('**빵 만드는'));
     assert.ok(out.includes('`사장:`·`자막:`') && out.includes('`**[이름]**`'), '형식을 가리키는 기호는 그대로다');
   }
-  assert.ok(card.includes('  1. 훅: 오늘 구운 빵\n  - 마무리: 맺음말'), '줄 앞 들여쓰기는 남는다');
-  assert.ok(card.includes('결과 먼저 #빵스타그램 2**3'), '해시태그와 셈은 그대로다');
+  assert.ok(card.includes('1. 칼: 조심\n  - 결과 먼저 #빵스타그램 2**3'), '해시태그와 셈은 그대로다');
   assert.deepEqual(answers, before);
-  const code = fillCard(cardTemplate, { ...cardBase(), '구체적으로 쓸 것': '구간 이름은 `**[훅]**` 꼴로 쓴다.', '계정 아이디': '__my_id__' });
+  const code = fillCard(cardTemplate, { ...cardBase(), '분야 안전 규칙': '구간 이름은 `**[훅]**` 꼴로 쓴다.', '계정 아이디': '__my_id__' });
   assert.ok(code.includes('구간 이름은 `**[훅]**` 꼴로 쓴다.') && code.includes('@__my_id__(샘플 가게)'));
 });
 
@@ -209,6 +207,7 @@ test('다른 레퍼런스로 채우지 않고, 출처 자리에도 다른 종류
 });
 
 // ── 원본 하나에 충실하게, 요소를 끼우지 않는다 (1.26.0) ──
+const read1 = (f) => fs.readFileSync(new URL('../prompts/' + f, import.meta.url), 'utf8');
 const borrowed = ['분명히 나을 때만', '여는 방식을 가져온다', '가장 센 것에서 가져오고', 'library.hook', 'library.structure', '"where": "라이브러리', '여럿을 섞어도'];
 test('기획 카드·매일 대본·주제 대본·카드 대본 모두 원본의 후킹과 전개를 따르고 다른 영상의 요소를 끼우지 않는다', () => {
   for (const f of ['기획초안.md', '매일할일.md', '주제기획.md', '카드대본.md']) {
@@ -219,14 +218,21 @@ test('기획 카드·매일 대본·주제 대본·카드 대본 모두 원본�
   }
 });
 
-test('기획 카드에는 흐름 대신 대사까지 쓴 스크립트가 들어가고, 모든 대본이 같은 꼴로 쓴다(1.27.0)', () => {
-  const read = (f) => fs.readFileSync(new URL('../prompts/' + f, import.meta.url), 'utf8');
-  const draft = read('기획초안.md');
-  for (const must of ['## 스크립트 쓰는 법', '원본 순서 그대로', '초, 구간 이름, 화살표는 적지 않는다', '코드 상자 안에', '"bodyMd": "스크립트 그대로']) assert.ok(draft.includes(must), must);
-  for (const old of ['대본은 쓰지 않는다', '0-3s', '↓', '(예상)']) assert.ok(!draft.includes(old), old);
-  assert.ok(!read('매일기획.md').includes('만들지 않는다. \n') && read('매일기획.md').includes('대사까지 쓴 스크립트'));
-  assert.ok(read('주제기획.md').includes('"스크립트 쓰는 법"을 그대로 따른다'));
-  for (const f of ['매일할일.md', '카드대본.md']) assert.ok(read(f).includes('**대사는 이렇게 쓴다.**'), f);
+test('기획 카드에는 대사까지 쓴 스크립트가 들어간다(1.27.0)', () => {
+  const draft = read1('기획초안.md');
+  for (const must of ['## 스크립트 쓰는 법', '초, 구간 이름, 화살표는 적지 않는다', '코드 상자 안에', '"bodyMd": "스크립트 그대로']) assert.ok(draft.includes(must), must);
+  assert.ok(read1('매일기획.md').includes('대사까지 쓴 스크립트') && read1('주제기획.md').includes('"스크립트 쓰는 법"을 그대로 따른다'));
+});
+
+// ── 판단을 한쪽으로 기울게 하는 것을 넣지 않는다 (1.28.0) ──
+test('따라 쓰게 되는 본보기, 늘 쓰던 틀, 채택·버림에서 읽은 취향을 지시문에 넣지 않는다', () => {
+  for (const f of ['기획초안.md', '매일기획.md', '매일할일.md', '주제기획.md', '카드대본.md'])
+    for (const old of ['본보기', '기존 영상 틀', '잘된 후킹 방식', '취향을 읽', '버림 메모의 이유는 피하고', '눈금으로 삼는다']) assert.ok(!read1(f).includes(old), f + ': ' + old);
+  assert.ok(read1('기획초안.md').length < 2800, '지침이 다시 길어졌다');
+  // 예전 답에 없어진 칸이 남아 있어도 그대로 돌고, 그 글은 지시문에 들어가지 않는다
+  const old = { ...cardBase(), '기존 영상 틀': '옛틀옛틀', '구체적으로 쓸 것': '옛글옛글', '잘된 후킹 방식': '옛훅옛훅' };
+  assert.deepEqual(checkCard(old), []);
+  assert.ok(!/옛틀|옛글|옛훅/.test(fillCard(cardTemplate, old, { kitDir: '/kit', python: 'python3' }) + fill(template, old)));
 });
 
 test('주인 이야기는 들어맞으면 대사에 넣고, 안 맞으면 끼우지 않는다', () => {
@@ -245,14 +251,6 @@ test('매일 지시문은 방법을 모델에 맡기고, 끼워 맞추게 하던
   for (const must of ['네가 판단한다', '개수를 채우려고 덜 좋은 것을 넣지 않는다', '터진 포인트를 살린다', '후킹이 억지스러우면 그 대본은 내지 않는다', '어디가 실제고 어디가 예시인지']) assert.ok(out.includes(must), must);
   for (const old of ['구간 6~8개', '대사 2~4줄', '꺾임', '2번까지만', '2개까지만']) assert.ok(!out.includes(old), old);
   assert.ok(template.length < 7000, `지시문이 다시 길어졌다(${template.length}자)`);
-});
-
-test('이제 쓰지 않는 답은 묻지 않고, 카드 대본 루틴을 쓸 때만 그 답을 본다', () => {
-  const few = base(); for (const k of [...CARD_STYLE, '반복 금지 마무리 예시']) delete few[k];
-  assert.deepEqual(check(few), []);
-  assert.ok(!fill(template, few).includes('undefined'));
-  const card = cardBase(); delete card['기존 영상 틀'];
-  assert.ok(checkCard(card).some((m) => m.startsWith('기존 영상 틀')));
 });
 
 // ── 매일 올리는 것은 기획 카드 (1.25.0) ──

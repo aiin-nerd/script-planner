@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import { fill, check, ASKED, DERIVED, fillCard, checkCard, wantsCard, CARD_ASKED, CARD_DERIVED, CARD_STYLE } from '../scripts/fill.mjs';
+import { fill, fillDaily, check, ASKED, DERIVED, fillCard, checkCard, wantsCard, CARD_ASKED, CARD_DERIVED, CARD_STYLE } from '../scripts/fill.mjs';
 import { spawnSync } from 'node:child_process';
 
 const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -241,4 +241,18 @@ test('이제 쓰지 않는 답은 묻지 않고, 카드 대본 루틴을 쓸 때
   assert.ok(!fill(template, few).includes('undefined'));
   const card = cardBase(); delete card['기존 영상 틀'];
   assert.ok(checkCard(card).some((m) => m.startsWith('기존 영상 틀')));
+});
+
+// ── 매일 올리는 것은 기획 카드 (1.25.0) ──
+const readPrompt = (f) => fs.readFileSync(path.join(KIT, 'prompts', f), 'utf8');
+test('매일 루틴은 "기획해 줘"와 같은 지침 하나로 기획 카드를 만든다', () => {
+  const out = fillDaily(readPrompt, base(), { kitDir: 'C:\\키트' });
+  for (const must of ['[매일 할 일]', 'C:/키트/routine/기획초안_채움.md', '기획 카드 3개', '처음 하는 일처럼', '취향을 짐작하지 않는다', '기억, 지침, 다른 파일에 적지 않는다', 'prompts/촬영콘티.md', '"source":"대본 자동기획"']) assert.ok(out.includes(must), must);
+  for (const old of ['버림 메모의 이유는 피하고', '채택 메모', '풀 스크립트', '기획 5개']) assert.ok(!out.includes(old), old);
+  assert.ok(!/\[(?:키트 폴더|촬영 콘티 순서|리서처 카드 조건|분야 안전 규칙|시간대)\]/.test(out));
+  assert.ok(!fillDaily(readPrompt, { ...base(), '촬영 콘티 개수': 0 }).includes('콘티를 붙인다'));
+});
+test('완성 대본을 고른 계정만 전처럼 완성 대본을 받고, 틀린 낱말은 알려 준다', () => {
+  assert.equal(fillDaily(readPrompt, { ...base(), '매일 기획 방식': '완성 대본' }), fill(template, { ...base(), '매일 기획 방식': '완성 대본' }));
+  assert.ok(check({ ...base(), '매일 기획 방식': '대본' }).some((m) => m.startsWith('매일 기획 방식')));
 });

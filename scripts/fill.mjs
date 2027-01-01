@@ -2,6 +2,7 @@
 // 지시문 채우기 — config/account.json 의 답으로 prompts/매일할일.md 의 [ ] 자리를 채워
 // routine/매일할일_채움.md 를 만든다. Node 표준 기능만 쓴다.
 // 답에 "카드 대본 단계 이름"이 있으면 prompts/카드대본.md 도 채워 routine/카드대본_채움.md 를 만든다(카드 대본 루틴은 골라 쓰는 것).
+// 매일 올리는 것은 기획 카드다(prompts/매일기획.md → routine/매일할일_채움.md, 1.25.0). 답에 "매일 기획 방식": "완성 대본"이라고 적은 계정만 prompts/매일할일.md 를 쓴다.
 // prompts/기획초안.md 도 늘 채워 routine/기획초안_채움.md 를 만든다(대사 없이 기획 카드만 — 주제 기획 스킬이 읽는다).
 // prompts/주제기획.md 는 늘 채워 routine/주제기획/SKILL.md 를 만든다(주제 기획 스킬 — 깔지는 골라서. 새로 답할 칸 없음).
 // 매일 지시문에는 콘티 붙이는 순서가 들어가고, 대시보드에 GPT 가 연결됐을 때만 돈다(만드는 법은 prompts/촬영콘티.md). "촬영 콘티 개수"를 0 으로 적으면 아예 뺀다.
@@ -23,6 +24,9 @@ export const ASKED = ['계정 아이디', '계정 이름', '대시보드 주소'
 // 답에서 만들어 내는 칸
 export const DERIVED = ['영상 부르는 말', '레퍼런스 주소 형식', '플랫폼 참고', '대사 언어 규칙', '후킹 언어 규칙',
   '평소 대비 확인법', '내 영상 출처 예시', '내 영상 출처 규칙', '리서처 카드 조건', '촬영 콘티 순서'];
+
+// 매일 루틴이 올리는 것 — 칸이 없으면 기획 카드(1.25.0)
+export const DAILY_WAYS = ['기획 카드', '완성 대본'];
 
 // 카드 대본 루틴(골라 쓰는 것)의 칸 — 단계 이름을 적었을 때만 본다
 // 기존 영상 틀·구체적으로 쓸 것·잘된 후킹 방식은 1.16.0 부터 매일 지시문이 쓰지 않아 카드 대본에만 남았다
@@ -90,6 +94,7 @@ export function check(answers) {
   if (typeof answers['번역 병기'] !== 'boolean') problems.push('번역 병기: true 또는 false');
   if (blank(answers['대사 언어'])) problems.push('대사 언어: 비어 있다');
   if (answers['번역 병기'] === true && /^한국어$/.test(String(answers['대사 언어']).trim())) problems.push('번역 병기: 대사 언어가 한국어면 false 로 둔다');
+  if (answers['매일 기획 방식'] !== undefined && !DAILY_WAYS.includes(answers['매일 기획 방식'])) problems.push('매일 기획 방식: "기획 카드" 또는 "완성 대본"');
   const n = answers['촬영 콘티 개수'];
   if (n !== undefined && !(Number.isInteger(n) && n >= 0 && n <= 5)) problems.push('촬영 콘티 개수: 0(GPT 를 연결해도 안 만듦)부터 5(모두)까지의 숫자');
   return problems;
@@ -145,6 +150,13 @@ export function fillDraft(template, answers, env = {}) {
   const left = [...ASKED, ...DERIVED, '키트 폴더'].filter((k) => text.includes(`[${k}]`));
   if (left.length) throw new Error('채우지 못한 자리가 남았다: ' + left.join(', '));
   return text.replace(/[ \t]+$/gm, '');
+}
+
+// 매일 루틴의 지시문 — read 는 prompts/ 의 파일을 읽어 주는 함수
+export function fillDaily(read, answers, env = {}) {
+  if (answers['매일 기획 방식'] === '완성 대본') return fill(read('매일할일.md'), answers, env);
+  const t = read('매일기획.md');
+  return fillDraft(storyboards(answers) ? t : t.replace(/^\[촬영 콘티 순서\]\r?\n/m, ''), answers, env);
 }
 
 // 주제 기획 스킬 — 지시문 앞에 Aside 스킬 머리말을 붙여 SKILL.md 로 만든다
@@ -205,7 +217,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   let answers;
   try { answers = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { console.error('config/account.json 을 읽지 못했다: ' + e.message); process.exit(1); }
   try {
-    const text = fill(fs.readFileSync(path.join(KIT, 'prompts', '매일할일.md'), 'utf8'), answers);
+    const text = fillDaily((f) => fs.readFileSync(path.join(KIT, 'prompts', f), 'utf8'), answers);
     const card = wantsCard(answers) ? fillCard(fs.readFileSync(path.join(KIT, 'prompts', '카드대본.md'), 'utf8'), answers) : null;
     const draft = fillDraft(fs.readFileSync(path.join(KIT, 'prompts', '기획초안.md'), 'utf8'), answers);
     const topic = fillTopic(fs.readFileSync(path.join(KIT, 'prompts', '주제기획.md'), 'utf8'), answers);

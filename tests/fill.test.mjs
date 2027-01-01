@@ -170,7 +170,7 @@ test('채운 지시문의 출처 예시는 내 영상까지 메모를 한 줄로
   for (const platform of ['instagram', 'tiktok']) {
     const out = fill(template, { ...base(), '플랫폼': platform });
     const notes = out.split('\n').filter((l) => l.trim().startsWith('{"where":'));
-    assert.equal(notes.length, 4, platform);
+    assert.equal(notes.length, 2, platform);
     for (const l of notes) { assert.ok(/참고한 점|맞는 까닭|살린 곳/.test(l), l); assert.ok(!l.includes('한 줄'), l); }
   }
 });
@@ -208,13 +208,21 @@ test('다른 레퍼런스로 채우지 않고, 출처 자리에도 다른 종류
   for (const old of ['유행 포맷|', '`trends.formats`', 'reelLibrary의 kind', '두루 살펴봐']) assert.ok(!out.includes(old), old);
 });
 
-// ── 라이브러리 대본 구조·주인 이야기 (1.5.0) ──
-test('라이브러리에서는 대본 구조만, 더 나을 때만 빌리고 없어도 멈추지 않는다', () => {
-  for (const platform of ['instagram', 'tiktok']) {
-    const out = fill(template, { ...base(), '플랫폼': platform });
-    for (const must of ['`structure`(대본 구조)', '`대본구조`', '`reelAnalysis[sc].analysis`', '분명히 나을 때만', '없으면 그냥 넘어간다',
-      '그 영상의 소재와 대사는 가져오지 않는다', '"where": "라이브러리(대본 구조)"', '첫 줄이 리서처 카드가 아니면']) assert.ok(out.includes(must), must);
+// ── 원본 하나에 충실하게, 요소를 끼우지 않는다 (1.26.0) ──
+const borrowed = ['분명히 나을 때만', '여는 방식을 가져온다', '가장 센 것에서 가져오고', 'library.hook', 'library.structure', '"where": "라이브러리', '여럿을 섞어도'];
+test('기획 카드·매일 대본·주제 대본·카드 대본 모두 원본의 후킹과 전개를 따르고 다른 영상의 요소를 끼우지 않는다', () => {
+  for (const f of ['기획초안.md', '매일할일.md', '주제기획.md', '카드대본.md']) {
+    const text = fs.readFileSync(new URL('../prompts/' + f, import.meta.url), 'utf8');
+    assert.ok(/골라 끼우지 않는다/.test(text), f);
+    assert.ok(/그대로 따른다|그대로 따르고/.test(text), f);
+    for (const old of borrowed) assert.ok(!text.includes(old), f + ': ' + old);
   }
+});
+
+test('기획 카드의 흐름은 초 없이 세로 화살표로 보여 주고, 올릴 때만 초를 붙인다', () => {
+  const text = fs.readFileSync(new URL('../prompts/기획초안.md', import.meta.url), 'utf8');
+  assert.ok(text.includes('아래 화살표(↓)') && text.includes('초는 적지 않는다') && text.includes('올릴 때는 화살표 대신'));
+  assert.equal((text.match(/^- \d+-\d+s /gm) || []).length, 0);
 });
 
 test('주인 이야기는 들어맞으면 대사에 넣고, 안 맞으면 끼우지 않는다', () => {
@@ -222,9 +230,9 @@ test('주인 이야기는 들어맞으면 대사에 넣고, 안 맞으면 끼우
   assert.ok(out.includes('내 이야기는 들어맞을 때 대사에 녹인다') && out.includes('안 맞으면 억지로 끼우지 않는다'));
 });
 
-test('힘쓰는 순서는 후킹·주제·내용이고, 후킹은 담긴 후킹에서 여는 방식을 가져오며 말투는 가볍게만 맞춘다(1.20.0)', () => {
+test('힘쓰는 순서는 후킹·주제·내용이고, 말투는 가볍게만 맞춘다(1.20.0)', () => {
   const out = fill(template, base());
-  for (const must of ['① 후킹 ② 주제 ③ 풀 스크립트의 내용', '레퍼런싱 요소에 담긴 후킹에서 여는 방식', '문장은 이 주제로 새로 쓴다', '애매하게 섞지 않는다', '말투는 가볍게만 맞춘다', '"where": "라이브러리(후킹)"']) assert.ok(out.includes(must), must);
+  for (const must of ['① 후킹 ② 주제 ③ 풀 스크립트의 내용', '원본에 충실하게 간다', '말투는 가볍게만 맞춘다']) assert.ok(out.includes(must), must);
 });
 
 // ── 틀에 끼우는 규칙을 뺐다 (1.16.0) ──

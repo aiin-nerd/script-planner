@@ -694,33 +694,6 @@ def cmd_setup(label):
     out({'ok': True, 'stageKey': hit[0]['key'], 'stageLabel': label})
 
 
-def library_of(stj):
-    """레퍼런싱 요소에 담긴 후킹과 대본 구조. 레퍼런스는 분석을 100개씩 나눠 받고, 내 영상은 받아 둔 분석을 쓴다. 못 받으면 비워 두고 넘어간다."""
-    res = {'hook': [], 'structure': []}
-    hooks = {'visual': '시각 후킹', 'line': '멘트 후킹', 'hook': '후킹'}  # hook 은 대시보드 0.30.0 전 판의 이름
-    items = [x for x in stj.get('reelLibrary') or [] if (x.get('kind') in hooks or x.get('kind') == 'structure') and x.get('sc')]
-    refs = list(dict.fromkeys(x['sc'] for x in items if x.get('src') == 'ref'))
-    an, why = {}, {}
-    for i in range(0, len(refs), 100):
-        try:
-            for r in get_json('/api/discoveries?scs=' + ','.join(refs[i:i + 100])) or []:
-                an[r.get('shortcode')] = r.get('analysis') or {}
-                why[r.get('shortcode')] = (r.get('point') or '').split('\n')
-        except Exception:
-            pass
-    mine = stj.get('reelAnalysis') or {}
-    for x in items:
-        a = (an.get(x['sc']) if x.get('src') == 'ref' else (mine.get(x['sc']) or {}).get('analysis')) or {}
-        row = {'sc': x['sc'], 'card': (stj.get('cardNumbers') or {}).get(x['sc'])}
-        if x['kind'] in hooks and (a.get('후킹대사') or (x['kind'] == 'visual' and a.get('후킹첫장면'))):
-            # 대시보드 0.32.0: 멘트 후킹 줄에는 빈칸 템플릿, 시각 후킹 줄에는 장치 이름과 쓰는 법이 있다
-            line = next((t for t in why.get(x['sc'], []) if t.startswith(hooks[x['kind']] + ':')), '')
-            res['hook'].append(dict(row, 칸=hooks[x['kind']], 가져올것=line, **{k: a.get(k) or '' for k in ('후킹유형', '후킹대사', '후킹첫장면', '후킹이유')}))
-        if x['kind'] == 'structure' and a.get('대본구조'):
-            res['structure'].append(dict(row, 주제=a.get('주제') or '', 대본구조=a['대본구조']))
-    return res
-
-
 def cmd_context():
     """말투·사실 참고 자료 — 주인 이야기, 채널 정체성, 내 영상 대본(조회수 상위 + 최근), 사용자가 고친 기획 글"""
     stj = fresh_state()
@@ -740,15 +713,14 @@ def cmd_context():
         user_doc, metas, _ = strip_ai(my.get('doc'))
         if p.get('status') == 'adopted' and user_doc.strip() and my.get('docBase'):
             edited.append({'id': p.get('id'), 'title': strip_prefix(display_title(p)), 'doc': user_doc[:20000]})
-    lib = library_of(stj)
-    ctx = {'library': lib, 'ownerStory': acc.get('ownerStory') or '', 'brief': plain_text(acc.get('brief')), 'pillars': acc.get('pillars') or [],
+    ctx = {'ownerStory': acc.get('ownerStory') or '', 'brief': plain_text(acc.get('brief')), 'pillars': acc.get('pillars') or [],
            'myPosts': mine, 'editedPlans': edited[-10:],
            'otherPlans': [{'id': p.get('id'), 'title': strip_prefix(display_title(p)), 'topic': (p.get('my') or {}).get('topic') or p.get('topic') or '', 'status': p.get('status'), 'stage': p.get('stage')} for p in stj.get('scriptPlans') or []]}
     os.makedirs(WORK, exist_ok=True)
     path = os.path.join(WORK, '_context.json')
     json.dump(ctx, open(path, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     out({'ok': True, 'contextJson': path, 'ownerStoryLen': len(ctx['ownerStory']), 'briefLen': len(ctx['brief']),
-         'libraryHooks': len(lib['hook']), 'libraryStructures': len(lib['structure']), 'myPosts': len(mine), 'editedPlans': len(ctx['editedPlans']), 'otherPlans': len(ctx['otherPlans'])})
+         'myPosts': len(mine), 'editedPlans': len(ctx['editedPlans']), 'otherPlans': len(ctx['otherPlans'])})
 
 
 def cmd_selftest():

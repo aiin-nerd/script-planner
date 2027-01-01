@@ -229,6 +229,8 @@ test('따라 쓰게 되는 본보기, 늘 쓰던 틀, 채택·버림에서 읽�
   for (const f of ['기획초안.md', '매일기획.md', '매일할일.md', '주제기획.md', '카드대본.md'])
     for (const old of ['본보기', '기존 영상 틀', '잘된 후킹 방식', '취향을 읽', '버림 메모의 이유는 피하고', '눈금으로 삼는다']) assert.ok(!read1(f).includes(old), f + ': ' + old);
   assert.ok(read1('기획초안.md').length < 2800, '지침이 다시 길어졌다');
+  const basis = fs.readFileSync(new URL('../docs/선별기준.md', import.meta.url), 'utf8');
+  for (const old of ['메모를 따른다', '채택 메모에 적힌 방향']) assert.ok(!basis.includes(old), old);
   // 예전 답에 없어진 칸이 남아 있어도 그대로 돌고, 그 글은 지시문에 들어가지 않는다
   const old = { ...cardBase(), '기존 영상 틀': '옛틀옛틀', '구체적으로 쓸 것': '옛글옛글', '잘된 후킹 방식': '옛훅옛훅' };
   assert.deepEqual(checkCard(old), []);

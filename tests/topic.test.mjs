@@ -54,8 +54,8 @@ test('주제 기획: z-id는 서버 정렬(date+id 역순)에서 오늘 다른 �
   assert.deepEqual(sorted.slice(0, 3), [`${d}-z153012-9`, `${d}-z153012-8`, `${d}-z090000-9`]);
 });
 
-test('기획의도는 네 칸(레퍼런스·왜 터졌나·내 버전·기획의도)으로 쓰게 한다', () => {
-  for (const name of ['매일할일.md', '주제기획.md']) {
+test('예전 꼴의 완성 대본은 기획의도를 네 칸으로 쓴다', () => {
+  for (const name of ['매일할일.md']) {
     const text = fs.readFileSync(new URL(`../prompts/${name}`, import.meta.url), 'utf8');
     for (const label of ['레퍼런스:', '왜 터졌나:', '내 버전:', '기획의도:']) assert.ok(text.includes(label), `${name}: ${label}`);
     assert.ok(!text.includes('기획의도 3~4줄'), `${name}: 예전 형식이 남아 있다`);
@@ -64,7 +64,7 @@ test('기획의도는 네 칸(레퍼런스·왜 터졌나·내 버전·기획의
 });
 
 test('왜 터졌나는 짧은 줄글 3~4줄, 기획의도는 3~5줄, 목록·카드 번호 없이', () => {
-  for (const name of ['매일할일.md', '주제기획.md']) {
+  for (const name of ['매일할일.md']) {
     const text = fs.readFileSync(new URL(`../prompts/${name}`, import.meta.url), 'utf8');
     const line = text.split('\n').find((l) => l.includes('"intent":'));
     assert.ok(line.includes('짧은 줄글로(3~4줄)') && line.includes('기획의도: 3~5줄') && line.includes('카드 번호 없이'), name);
@@ -119,9 +119,10 @@ test('주제 기획: 형식·바탕 영상 수를 강제하지 않는다(1.15.0)
 
 test('주제 기획: 대시보드가 읽는 저장 꼴은 그대로다', () => {
   const out = fillTopic(template, base());
-  assert.ok(out.includes('"introMd": "**[도입]**') && out.includes('`recommended: true`인 후킹의 `introMd` + 빈 줄로 정확히 시작하고'));
   assert.ok(out.includes('`<date>-z<올리는 시각 HHMMSS>-<9 - 순서>`') && out.includes("{type:'scriptPlans', items:[고른 것]}"));
-  for (const k of ['id', 'date', 'title', 'pillar', 'topic', 'intent', 'newStructure', 'why', 'apply', 'sources', 'materials', 'hooks', 'bodyMd']) assert.ok(out.includes(`"${k}":`), k);
+  for (const k of ['id', 'date', 'title', 'pillar', 'topic', 'intent', 'sources', 'hooks', 'bodyMd']) assert.ok(out.includes(`"${k}":`), k);
+  // 보여 준 대본 그대로 올린다 — 올릴 때만 채우던 칸은 1.28.1 에 없앴다
+  for (const old of ['왜 터졌나:', '내 버전:', '"why":', '"apply":', '"newStructure":', 'introMd', '**[도입]**']) assert.ok(!out.includes(old), old);
 });
 
 test('주제 기획: 대본을 틀에 끼우는 규칙을 다시 늘리지 않는다(1.12.0)', () => {
@@ -135,7 +136,7 @@ test('후킹: 남의 첫 문장에 소재만 바꿔 끼우기, 3안 채우기, �
   for (const name of ['매일할일.md', '주제기획.md']) {
     const text = fs.readFileSync(new URL(`../prompts/${name}`, import.meta.url), 'utf8');
     for (const old of ['소재만 바꾼다', '후킹 3안', '후킹 안마다 출처']) assert.ok(!text.includes(old), `${name}: ${old}`);
-    assert.ok(text.includes('후킹은 제일 좋은 것 하나면 된다'), name);
+    if (name === '매일할일.md') assert.ok(text.includes('후킹은 제일 좋은 것 하나면 된다'), name);
   }
 });
 

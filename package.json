@@ -1,6 +1,6 @@
 {
   "name": "script-planner-kit",
-  "version": "1.28.0",
+  "version": "1.28.1",
   "private": true,
   "type": "module",
   "description": "대본 자동기획 — Aside 가 매일 콘텐츠 대시보드에서 레퍼런스 리서처가 담은 레퍼런스를 읽고, 내 계정에서 해 볼 만한 기획 카드 3개를 대본기획 탭에 올린다",

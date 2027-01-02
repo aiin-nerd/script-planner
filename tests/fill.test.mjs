@@ -260,21 +260,31 @@ const readPrompt = (f) => fs.readFileSync(path.join(KIT, 'prompts', f), 'utf8');
 test('매일 기획과 "기획해 줘"는 같은 짧은 부탁을 쓰고, 계정 답에서 규칙을 끌어오지 않는다', () => {
   const env = { kitDir: 'C:\\키트' }, rules = { '호칭·말투 규칙': '호칭규칙표', '분야 안전 규칙': '안전규칙표', '분량 기준': '분량표', '시청자': '시청자표', '주요 주제': '주제표' };
   const daily = fillDaily(readPrompt, { ...base(), ...rules }, env), ask = fillDraft(readPrompt('기획초안.md'), { ...base(), ...rules }, env);
-  const core = (t) => t.split('우선 내 계정(')[1].split('어떻게 고르고 쓸지는 네 판단에 맡길게')[0];
-  assert.equal(core(daily), core(ask));
+  const pick = (t) => t.split('## 1. 고르기')[1].split('어떻게 고를지는 네 판단에 맡길게')[0], write = (t) => t.split('## 2. 대본 쓰기')[1].split('\n## 3.')[0];
+  assert.equal(pick(daily), pick(ask)); assert.equal(write(daily), write(ask));
   for (const out of [daily, ask]) {
     for (const must of ['@sample.shop', '총 5개', '후킹은 그 주제에 맞고 어울리는 걸로', "d.origin === 'reels_tab'", 'https://www.instagram.com/reel/<shortcode>/', 'Asia/Seoul']) assert.ok(out.includes(must), must);
     for (const k of [...ASKED, ...DERIVED, '키트 폴더']) assert.ok(!out.includes('[' + k + ']'), k);
     for (const mark of Object.values(rules)) assert.ok(!out.includes(mark), mark);
     assert.ok(!/콘티|스토리보드|채택|버림/.test(out));
-    assert.ok(out.length < 3000, '다시 길어졌다: ' + out.length);
+    assert.ok(out.length < 3600, '다시 길어졌다: ' + out.length);
   }
   assert.ok(daily.includes('[매일 할 일]') && daily.includes('"source":"대본 자동기획"'));
   assert.ok(ask.includes('올리라고 한 것만'));
 });
+// ── 고르기와 쓰기를 나눈다 (1.32.0) ──
+test('고를 때는 대본을 쓰지 않고, 대본은 영상마다 따로 쓰게 맡긴 뒤 받은 그대로 낸다', () => {
+  for (const out of [fillDaily(readPrompt, base()), fillDraft(readPrompt('기획초안.md'), base())]) {
+    const [pick, rest] = out.split('## 2. 대본 쓰기'), ask = rest.split('\n---\n')[1];
+    assert.ok(pick.includes('여기서는 대본을 쓰지 마') && pick.includes('주제에는 넣지 마') && !pick.includes('후킹'));
+    assert.ok(rest.includes('새 하위 에이전트(subagent)를 하나씩') && rest.includes('하위 에이전트를 열 수 없으면') && rest.includes('pillars는 뺀다'));
+    for (const must of ['릴스 대본 하나를 써줘.', '@sample.shop', '<계정.json 경로>', '<원본 파일 경로>', '<주제 한 줄>', '<저장할 파일 경로>', '후킹은 그 주제에 맞고 어울리는 걸로', '대시보드에는 올리지 마', '# 기획의도', '# 스크립트']) assert.ok(ask.includes(must), must);
+    assert.ok(/고치거나 줄이지 말고/.test(rest.split('\n---\n')[2]));
+  }
+});
 test('틱톡 계정은 카드 고르는 조건과 주소 꼴이 틱톡 것으로 들어간다', () => {
   const out = fillDaily(readPrompt, { ...base(), '플랫폼': 'tiktok' });
-  assert.ok(out.includes('tiktok.com/@') && out.includes('shortcode 칸에 영상 번호') && !out.includes('instagram.com'));
+  assert.ok(out.includes('tiktok.com/@') && out.includes('shortcode 칸에 영상 번호') && out.includes('틱톡 영상 대본 하나를 써줘.') && !out.includes('instagram.com'));
 });
 test('완성 대본을 고른 계정만 전처럼 완성 대본을 받고, 틀린 낱말은 알려 준다', () => {
   assert.equal(fillDaily(readPrompt, { ...base(), '매일 기획 방식': '완성 대본' }), fill(template, { ...base(), '매일 기획 방식': '완성 대본' }));

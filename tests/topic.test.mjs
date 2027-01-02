@@ -152,5 +152,5 @@ test('"기획해 줘"는 기획 카드 문서로 보내고, 채우면 빈 자리
   assert.ok(out.includes('@sample.shop') && out.includes("d.origin === 'reels_tab'"));
 });
 test('기획 카드: 보여 주고, 올리라고 한 것만 올린다', () => {
-  for (const must of ['총 5개', '코드 상자 안에', '적힌 제목 그대로', '올리라고 한 것만']) assert.ok(draft.includes(must), must);
+  for (const must of ['총 5개', '코드 상자 안에', '보이는 짧은 제목 그대로', '올리라고 한 것만']) assert.ok(draft.includes(must), must);
 });

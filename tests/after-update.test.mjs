@@ -50,3 +50,9 @@ test('기획 카드가 채워지고, 스킬을 안 깐 PC 에는 깔지 한 번�
   const q = pc(); const f = q.skill('0', 'sample.shop'); assert.deepEqual(q.run('--registered').todo, []);
   assert.match(fs.readFileSync(f, 'utf8'), /기획초안_채움\.md/);
 });
+
+test('업데이트하면 루틴에 쌓인 메모를 비우라고 한 번만 알린다(1.31.1)', () => {
+  const memo = (r) => r.todo.filter((x) => x.includes('전용 기억을 비운다')).length;
+  const p = pc(); assert.equal(memo(p.run()), 1); assert.equal(memo(p.run()), 0);
+  const q = pc(); assert.equal(memo(q.run('--registered')), 0); // 새로 깔 때는 비울 것이 없다
+});

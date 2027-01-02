@@ -52,6 +52,13 @@ try {
   }
   if (!fs.existsSync(mark)) todo.push('어사이드의 매일 루틴이 아직 지시문 전체를 담은 옛 방식이면 새 판을 따라오지 못한다. 사용자에게 이 말을 어사이드에 붙여 넣어 달라고 한다: "' + KIT.replace(/\\/g, '/') + '/설치.md 의 [루틴을 짧은 지시로 바꾸기]대로 해 줘"');
 
+  // 루틴이 회차마다 스스로 적어 둔 메모는 찾지 않아도 다음 회차에 딸려 들어간다 — 업데이트할 때 한 번만 비우게 한다 (1.31.1)
+  const memo = at('routine', '루틴메모_비움.txt');
+  if (!fs.existsSync(memo)) {
+    if (!process.argv.includes('--registered')) todo.push("매일 루틴의 전용 기억을 비운다. REPL 에서 aside.routines.get('<매일 루틴 ID>').metadata.memoryPath 로 파일을 찾아, 제목 줄 말고 적힌 것이 있으면 routine/ 에 사본을 두고 제목 줄만 남긴다. 비어 있으면 넘어간다.");
+    fs.mkdirSync(at('routine'), { recursive: true }); fs.writeFileSync(memo, new Date().toISOString() + '\n');
+  }
+
   const reg = path.join(HOME, '.config', 'second-brain-tools'); fs.mkdirSync(reg, { recursive: true });
   fs.writeFileSync(path.join(reg, 'script-planner.json'), JSON.stringify({ path: KIT }) + '\n');
   say({ ok: true, version: read(at('VERSION')).trim(), todo });
